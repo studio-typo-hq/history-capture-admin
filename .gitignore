@@ -14,11 +14,13 @@ build/
 dist/
 *.spec.bak
 
-# Models (large files)
-models/*.onnx
-models/*.tflite
+# Models (large files - downloaded at build/runtime)
+models/
 *.onnx
 *.tflite
+*.h5
+*.task
+*.pb
 
 # Data folder (user data - use export for backup)
 data/targets/images/
@@ -38,8 +40,8 @@ data/targets/database.json
 .claude/
 
 # TensorFlow/Keras
-*.h5
 *.keras
+saved_model/
 
 # Temporary files
 *.tmp
