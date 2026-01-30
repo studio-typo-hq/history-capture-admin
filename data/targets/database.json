@@ -1,0 +1,101 @@
+{
+  "version": "3.0",
+  "updated": "2026-01-30T22:00:52.393913",
+  "targets": [
+    {
+      "id": "7aa6f2aa",
+      "name": "Postal Worker",
+      "folder": "1",
+      "default_image": "default.png",
+      "variations": {
+        "st1_g0_fh0_fs0": {
+          "id": "e7e09841",
+          "filename": "var_st1_g0_fh0_fs0.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-01-30T21:44:17.069954"
+        },
+        "st1_g0_fh0_fs1": {
+          "id": "3a666ddd",
+          "filename": "var_st1_g0_fh0_fs1.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-01-30T22:00:52.393898"
+        }
+      },
+      "created_date": "2026-01-30T20:27:32.985468"
+    },
+    {
+      "id": "6084b4e0",
+      "name": "Portrait Classic",
+      "folder": "2",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:32.991538"
+    },
+    {
+      "id": "abcb5b95",
+      "name": "Portrait Modern",
+      "folder": "3",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:32.996310"
+    },
+    {
+      "id": "195edf75",
+      "name": "Portrait Round",
+      "folder": "4",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.000998"
+    },
+    {
+      "id": "001a90c1",
+      "name": "Portrait Simple",
+      "folder": "5",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.003790"
+    },
+    {
+      "id": "8d8023b4",
+      "name": "Radio Operator",
+      "folder": "6",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.006570"
+    },
+    {
+      "id": "72af8af4",
+      "name": "Radio Dark",
+      "folder": "7",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.009552"
+    },
+    {
+      "id": "1ac8831d",
+      "name": "Telephone Woman",
+      "folder": "8",
+      "default_image": "default.jpg",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.014201"
+    },
+    {
+      "id": "0177e1cc",
+      "name": "Weavy",
+      "folder": "9",
+      "default_image": "default.png",
+      "variations": {},
+      "created_date": "2026-01-30T20:27:33.017199"
+    }
+  ]
+}

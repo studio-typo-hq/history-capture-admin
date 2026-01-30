@@ -22,9 +22,9 @@ models/
 *.task
 *.pb
 
-# Data folder (user data - use export for backup)
-data/targets/images/
-data/targets/database.json
+# Data folder - targets are bundled with build
+# Uncomment below to exclude user data from repo:
+# data/targets/
 
 # IDE
 .idea/

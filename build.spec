@@ -35,6 +35,7 @@ if sys.platform == 'darwin':
 datas = [
     ('app/static', 'app/static'),
     ('models/inswapper_128.onnx', 'models'),
+    ('data/targets', 'data/targets'),
 ]
 
 # Add InsightFace buffalo_l models if they exist
