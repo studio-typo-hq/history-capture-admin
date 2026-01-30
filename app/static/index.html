@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Swap</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        /* Header */
+        .header {
+            height: 40px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e0e0e0;
+            background: #fff;
+        }
+
+        .header h1 {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .header a {
+            color: #888;
+            text-decoration: none;
+            font-size: 0.75rem;
+        }
+
+        .header a:hover {
+            color: #555;
+        }
+
+        .export-btn {
+            padding: 5px 12px;
+            font-size: 0.7rem;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .export-btn:hover {
+            background: #f5f5f5;
+            border-color: #bbb;
+            color: #333;
+        }
+
+        /* Main Layout */
+        .main {
+            display: flex;
+            height: calc(100vh - 40px);
+        }
+
+        .left-panel {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e0e0e0;
+            padding: 15px;
+            background: #fff;
+        }
+
+        .right-panel {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        /* With debug mode */
+        body.debug-mode .right-panel {
+            overflow-y: auto;
+        }
+
+        /* Section Labels */
+        .section-label {
+            font-size: 0.65rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+
+        /* Carousel Section */
+        .carousel-section {
+            flex-shrink: 0;
+            margin-bottom: 15px;
+        }
+
+        .carousel-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .carousel-container {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .carousel-track {
+            display: flex;
+            gap: 8px;
+            transition: transform 0.4s ease;
+        }
+
+        .carousel-item {
+            flex-shrink: 0;
+            width: 80px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            opacity: 0.4;
+            transform: scale(0.9);
+        }
+
+        .carousel-item.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .carousel-item.adjacent {
+            opacity: 0.7;
+            transform: scale(0.95);
+        }
+
+        .carousel-item img {
+            width: 100%;
+            height: 100px;
+            object-fit: contain;
+            background: #f8f8f8;
+            border-radius: 4px;
+            border: 2px solid transparent;
+            transition: border-color 0.3s;
+        }
+
+        .carousel-item.active img {
+            border-color: #666;
+        }
+
+        .carousel-item:hover img {
+            border-color: #999;
+        }
+
+        .carousel-item-name {
+            text-align: center;
+            font-size: 0.6rem;
+            color: #999;
+            margin-top: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .carousel-item.active .carousel-item-name {
+            color: #555;
+        }
+
+        .carousel-btn {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            border: 1px solid #ddd;
+            background: #fff;
+            color: #888;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .carousel-btn:hover {
+            border-color: #bbb;
+            color: #555;
+            background: #f5f5f5;
+        }
+
+        /* Upload Section */
+        .upload-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            margin-bottom: 15px;
+        }
+
+        .upload-area {
+            flex: 1;
+            border: 1px dashed #ccc;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafafa;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .upload-area:hover {
+            border-color: #999;
+            background: #f5f5f5;
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .upload-placeholder {
+            text-align: center;
+        }
+
+        .upload-icon {
+            font-size: 1.8rem;
+            color: #bbb;
+            margin-bottom: 6px;
+        }
+
+        .upload-text {
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .upload-hint {
+            color: #aaa;
+            font-size: 0.65rem;
+            margin-top: 4px;
+        }
+
+        .upload-preview {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        /* Process Button */
+        .process-btn {
+            flex-shrink: 0;
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 500;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .process-btn:hover:not(:disabled) {
+            background: #444;
+            border-color: #444;
+        }
+
+        .process-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .process-btn.processing {
+            background: #666;
+            border-color: #666;
+        }
+
+        /* Right Panel - Result */
+        .result-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        body:not(.debug-mode) .result-container {
+            height: 100%;
+        }
+
+        .result-image-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        body.debug-mode .result-image-wrapper {
+            min-height: 300px;
+            flex: none;
+        }
+
+        .result-placeholder {
+            color: #bbb;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        .result-image {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .result-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-shrink: 0;
+        }
+
+        .result-btn {
+            flex: 1;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            color: #666;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .result-btn:hover {
+            background: #f5f5f5;
+            border-color: #bbb;
+            color: #333;
+        }
+
+        /* Debug Panel */
+        .debug-panel {
+            display: none;
+            margin-bottom: 15px;
+            flex-shrink: 0;
+        }
+
+        body.debug-mode .debug-panel.visible {
+            display: block;
+        }
+
+        .debug-section {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .debug-section-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .debug-section-title::before {
+            content: '';
+            width: 3px;
+            height: 12px;
+            background: #6c757d;
+            border-radius: 2px;
+        }
+
+        .debug-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .debug-card {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 10px;
+            transition: all 0.2s;
+        }
+
+        .debug-card:hover {
+            border-color: #adb5bd;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .debug-card-label {
+            font-size: 0.6rem;
+            color: #868e96;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .debug-card-value {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .debug-card-sub {
+            font-size: 0.65rem;
+            color: #6c757d;
+            margin-top: 2px;
+        }
+
+        /* Skin tone color swatch */
+        .skin-tone-swatch {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            border: 1px solid #dee2e6;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        /* Match info styling */
+        .match-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .match-badge.exact {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .match-badge.fallback {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .variation-key {
+            font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+            font-size: 0.7rem;
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: #495057;
+            margin-top: 6px;
+            display: inline-block;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            padding: 8px 16px;
+            background: #333;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .toast.error {
+            background: #c44;
+            border-color: #c44;
+            color: #fff;
+        }
+
+        /* Loading overlay */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .loading-overlay.show {
+            display: flex;
+        }
+
+        .loading-spinner {
+            width: 32px;
+            height: 32px;
+            border: 2px solid #ddd;
+            border-top-color: #666;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>Face Swap</h1>
+    </header>
+
+    <main class="main">
+        <!-- Left Panel: Target Selection + Upload -->
+        <div class="left-panel">
+            <!-- Target Carousel -->
+            <section class="carousel-section">
+                <div class="section-label">Select Portrait</div>
+                <div class="carousel-wrapper">
+                    <button class="carousel-btn" onclick="navigate(-1)">&larr;</button>
+                    <div class="carousel-container">
+                        <div class="carousel-track" id="carousel-track"></div>
+                    </div>
+                    <button class="carousel-btn" onclick="navigate(1)">&rarr;</button>
+                </div>
+            </section>
+
+            <!-- Upload Photo -->
+            <section class="upload-section">
+                <div class="section-label">Your Photo</div>
+                <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+                    <input type="file" id="file-input" accept="image/*" onchange="handleUpload(event)">
+                    <div id="upload-placeholder" class="upload-placeholder">
+                        <div class="upload-icon">+</div>
+                        <div class="upload-text">Click to upload</div>
+                        <div class="upload-hint">JPG, PNG</div>
+                    </div>
+                    <img id="upload-preview" class="upload-preview" src="" alt="" style="display: none;">
+                </div>
+            </section>
+
+            <!-- Process Button -->
+            <button class="process-btn" id="process-btn" onclick="processSwap()" disabled>
+                Generate
+            </button>
+        </div>
+
+        <!-- Right Panel: Result + Debug Info -->
+        <div class="right-panel">
+            <!-- Debug Panel (only visible in debug mode) - BEFORE result -->
+            <div class="debug-panel" id="debug-panel">
+                <!-- Face Analysis Section -->
+                <div class="debug-section">
+                    <div class="debug-section-title">Face Analysis</div>
+                    <div class="debug-grid">
+                        <div class="debug-card">
+                            <div class="debug-card-label">Skin Tone</div>
+                            <div class="debug-card-value">
+                                <span class="skin-tone-swatch" id="skin-tone-swatch"></span>
+                                <span id="skin-tone-value">-</span>
+                            </div>
+                            <div class="debug-card-sub" id="skin-tone-sub">-</div>
+                        </div>
+                        <div class="debug-card">
+                            <div class="debug-card-label">Glasses</div>
+                            <div class="debug-card-value" id="glasses-value">-</div>
+                            <div class="debug-card-sub" id="glasses-sub">-</div>
+                        </div>
+                        <div class="debug-card">
+                            <div class="debug-card-label">Facial Hair</div>
+                            <div class="debug-card-value" id="facial-hair-value">-</div>
+                            <div class="debug-card-sub" id="facial-hair-sub">-</div>
+                        </div>
+                        <div class="debug-card">
+                            <div class="debug-card-label">Face Shape</div>
+                            <div class="debug-card-value" id="face-shape-value">-</div>
+                            <div class="debug-card-sub" id="face-shape-sub">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Target Match Section -->
+                <div class="debug-section">
+                    <div class="debug-section-title">Target Match</div>
+                    <div class="debug-grid">
+                        <div class="debug-card">
+                            <div class="debug-card-label">Target Used</div>
+                            <div class="debug-card-value" id="match-target">-</div>
+                            <div class="debug-card-sub" id="match-folder">-</div>
+                        </div>
+                        <div class="debug-card">
+                            <div class="debug-card-label">Match Type</div>
+                            <div class="debug-card-value" id="match-type">-</div>
+                            <div class="debug-card-sub" id="match-image">-</div>
+                        </div>
+                    </div>
+                    <div class="variation-key" id="variation-key" style="display: none;">-</div>
+                </div>
+            </div>
+
+            <div class="result-container">
+                <div class="section-label">Result</div>
+                <div class="result-image-wrapper" id="result-wrapper">
+                    <div class="result-placeholder" id="result-placeholder">
+                        Result will appear here
+                    </div>
+                    <img class="result-image" id="result-image" src="" alt="Result" style="display: none;">
+                </div>
+                <div class="result-actions" id="result-actions" style="display: none;">
+                    <button class="result-btn" onclick="downloadResult()">Download</button>
+                    <button class="result-btn" onclick="resetAll()">New</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="loading-overlay" id="loading">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let targets = [];
+        let currentIndex = 0;
+        let uploadedFile = null;
+        let resultBlob = null;
+        let showDebugInfo = false;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check if debug mode is enabled
+            try {
+                const configRes = await fetch('/config');
+                const config = await configRes.json();
+                showDebugInfo = config.show_debug_info;
+                if (showDebugInfo) {
+                    document.body.classList.add('debug-mode');
+                }
+            } catch (e) {
+                console.log('Could not fetch config');
+            }
+
+            loadTargets();
+        });
+
+        async function loadTargets() {
+            try {
+                const res = await fetch('/targets');
+                const data = await res.json();
+                targets = data.targets;
+
+                if (targets.length > 0) {
+                    currentIndex = 0;
+                    renderCarousel();
+                }
+            } catch (e) {
+                showToast('Failed to load portraits', true);
+            }
+        }
+
+        function renderCarousel() {
+            const track = document.getElementById('carousel-track');
+            const allItems = [...targets, ...targets, ...targets];
+            const offset = targets.length;
+
+            track.innerHTML = allItems.map((t, i) => {
+                const realIndex = i - offset;
+                const isActive = realIndex === currentIndex;
+                const isAdjacent = Math.abs(realIndex - currentIndex) === 1 ||
+                                   (currentIndex === 0 && realIndex === -1) ||
+                                   (currentIndex === targets.length - 1 && realIndex === targets.length);
+
+                return `
+                    <div class="carousel-item ${isActive ? 'active' : ''} ${isAdjacent ? 'adjacent' : ''}"
+                         data-index="${realIndex}"
+                         onclick="selectTarget(${i - offset})">
+                        <img src="/targets/${t.default_path}" alt="${t.name}">
+                    </div>
+                `;
+            }).join('');
+
+            updateCarouselPosition();
+        }
+
+        function updateCarouselPosition() {
+            const track = document.getElementById('carousel-track');
+            const itemWidth = 88;
+            const containerWidth = track.parentElement.offsetWidth;
+            const centerOffset = (containerWidth / 2) - (80 / 2);
+
+            const offsetIndex = currentIndex + targets.length;
+            const translateX = centerOffset - (offsetIndex * itemWidth);
+
+            track.style.transform = `translateX(${translateX}px)`;
+        }
+
+        function navigate(dir) {
+            currentIndex += dir;
+
+            if (currentIndex < 0) {
+                currentIndex = targets.length - 1;
+            } else if (currentIndex >= targets.length) {
+                currentIndex = 0;
+            }
+
+            renderCarousel();
+        }
+
+        function selectTarget(index) {
+            while (index < 0) {
+                index += targets.length;
+            }
+            index = index % targets.length;
+
+            currentIndex = index;
+            renderCarousel();
+        }
+
+        function handleUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            uploadedFile = file;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('upload-preview').src = e.target.result;
+                document.getElementById('upload-preview').style.display = 'block';
+                document.getElementById('upload-placeholder').style.display = 'none';
+                document.getElementById('process-btn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function processSwap() {
+            if (!uploadedFile || targets.length === 0) return;
+
+            const btn = document.getElementById('process-btn');
+            const loading = document.getElementById('loading');
+
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+            btn.classList.add('processing');
+            loading.classList.add('show');
+
+            try {
+                const formData = new FormData();
+                formData.append('source', uploadedFile);
+                formData.append('target_id', targets[currentIndex].id);
+                formData.append('auto_match', 'true');
+
+                // Use the appropriate endpoint based on debug mode
+                const endpoint = showDebugInfo ? '/swap/with-analysis' : '/swap';
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Swap failed');
+                }
+
+                if (showDebugInfo) {
+                    // Parse JSON response with analysis data
+                    const data = await res.json();
+
+                    // Convert base64 to blob
+                    const byteCharacters = atob(data.result_image);
+                    const byteNumbers = new Array(byteCharacters.length);
+                    for (let i = 0; i < byteCharacters.length; i++) {
+                        byteNumbers[i] = byteCharacters.charCodeAt(i);
+                    }
+                    const byteArray = new Uint8Array(byteNumbers);
+                    resultBlob = new Blob([byteArray], { type: 'image/png' });
+
+                    const url = URL.createObjectURL(resultBlob);
+                    document.getElementById('result-image').src = url;
+                    document.getElementById('result-image').style.display = 'block';
+                    document.getElementById('result-placeholder').style.display = 'none';
+                    document.getElementById('result-actions').style.display = 'flex';
+
+                    // Update debug panel
+                    updateDebugPanel(data.analysis, data.match_info);
+                } else {
+                    resultBlob = await res.blob();
+                    const url = URL.createObjectURL(resultBlob);
+
+                    document.getElementById('result-image').src = url;
+                    document.getElementById('result-image').style.display = 'block';
+                    document.getElementById('result-placeholder').style.display = 'none';
+                    document.getElementById('result-actions').style.display = 'flex';
+                }
+
+            } catch (e) {
+                showToast(e.message || 'Processing failed', true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Generate';
+                btn.classList.remove('processing');
+                loading.classList.remove('show');
+            }
+        }
+
+        function updateDebugPanel(analysis, matchInfo) {
+            const debugPanel = document.getElementById('debug-panel');
+            debugPanel.classList.add('visible');
+
+            if (analysis) {
+                // Skin tone
+                const skinTone = analysis.skin_tone;
+                document.getElementById('skin-tone-swatch').style.backgroundColor = skinTone.hex_color || '#ccc';
+                document.getElementById('skin-tone-value').textContent = `Monk ${skinTone.monk_scale}`;
+                document.getElementById('skin-tone-sub').textContent = `${skinTone.category || '-'} (ITA: ${skinTone.ita_angle || '-'})`;
+
+                // Glasses
+                const glasses = analysis.glasses;
+                document.getElementById('glasses-value').textContent = glasses.detected ? 'Yes' : 'No';
+                document.getElementById('glasses-sub').textContent = `Confidence: ${glasses.confidence || 0}%`;
+
+                // Facial hair
+                const facialHair = analysis.facial_hair;
+                document.getElementById('facial-hair-value').textContent = facialHair.style_name;
+                document.getElementById('facial-hair-sub').textContent = `Coverage: ${facialHair.coverage}%`;
+
+                // Face shape
+                const faceShape = analysis.face_shape;
+                document.getElementById('face-shape-value').textContent = faceShape.shape_name;
+                document.getElementById('face-shape-sub').textContent = `Ratio: ${faceShape.ratio || '-'}`;
+            }
+
+            if (matchInfo) {
+                // Target info
+                document.getElementById('match-target').textContent = matchInfo.target_name;
+                document.getElementById('match-folder').textContent = `Folder: ${matchInfo.target_folder}`;
+
+                // Match type
+                const matchType = matchInfo.is_exact_match ?
+                    '<span class="match-badge exact">Exact Match</span>' :
+                    '<span class="match-badge fallback">Fallback</span>';
+                document.getElementById('match-type').innerHTML = matchType;
+                document.getElementById('match-image').textContent = matchInfo.image_used;
+
+                // Variation key
+                const varKey = matchInfo.variation_key;
+                const keyEl = document.getElementById('variation-key');
+                keyEl.style.display = 'inline-block';
+                keyEl.textContent = `st${varKey.skin_tone}_g${varKey.glasses}_fh${varKey.facial_hair}_fs${varKey.face_shape}`;
+            }
+        }
+
+        function downloadResult() {
+            if (!resultBlob) return;
+
+            const url = URL.createObjectURL(resultBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'face-swap-result.png';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetAll() {
+            uploadedFile = null;
+            resultBlob = null;
+
+            document.getElementById('upload-preview').style.display = 'none';
+            document.getElementById('upload-placeholder').style.display = 'block';
+            document.getElementById('file-input').value = '';
+            document.getElementById('process-btn').disabled = true;
+            document.getElementById('result-image').style.display = 'none';
+            document.getElementById('result-placeholder').style.display = 'block';
+            document.getElementById('result-actions').style.display = 'none';
+
+            // Hide debug panel
+            document.getElementById('debug-panel').classList.remove('visible');
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `toast show ${isError ? 'error' : ''}`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function exportData() {
+            showToast('Preparing backup...');
+            try {
+                const res = await fetch('/export');
+                if (!res.ok) throw new Error('Export failed');
+
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+
+                // Get filename from header or generate one
+                const contentDisposition = res.headers.get('Content-Disposition');
+                let filename = 'faceswap_backup.zip';
+                if (contentDisposition) {
+                    const match = contentDisposition.match(/filename=(.+)/);
+                    if (match) filename = match[1];
+                }
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                showToast('Backup downloaded');
+            } catch (e) {
+                showToast('Export failed', true);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') navigate(-1);
+            if (e.key === 'ArrowRight') navigate(1);
+        });
+
+        window.addEventListener('resize', () => {
+            if (targets.length > 0) {
+                updateCarouselPosition();
+            }
+        });
+    </script>
+</body>
+</html>

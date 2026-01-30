@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+.env
+
+# PyInstaller
+build/
+dist/
+*.spec.bak
+
+# Models (large files)
+models/*.onnx
+models/*.tflite
+*.onnx
+*.tflite
+
+# Data folder (user data - use export for backup)
+data/targets/images/
+data/targets/database.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+
+# Local config
+.claude/
+
+# TensorFlow/Keras
+*.h5
+*.keras
+
+# Temporary files
+*.tmp
+*.temp

@@ -1,0 +1,137 @@
+name: Build Executables
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact_name: FaceSwapUnified-macOS
+            asset_name: FaceSwapUnified-macOS.zip
+          - os: windows-latest
+            artifact_name: FaceSwapUnified-Windows
+            asset_name: FaceSwapUnified-Windows.zip
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip uninstall -y opencv-python || true
+          pip install opencv-python-headless>=4.8.0
+          pip install pyinstaller
+
+      - name: Download inswapper model
+        run: |
+          mkdir -p models
+          curl -L -o models/inswapper_128.onnx "https://huggingface.co/ashleykleynhans/inswapper/resolve/main/inswapper_128.onnx"
+
+      - name: Download glasses detector model
+        run: |
+          curl -L -o models/glasses_detector.tflite "https://storage.googleapis.com/mediapipe-models/image_classifier/glasses_classifier/float32/1/glasses_classifier.tflite" || echo "Glasses model download failed, will use fallback"
+
+      - name: Download InsightFace buffalo_l models
+        shell: bash
+        run: |
+          python -c "
+          from insightface.app import FaceAnalysis
+          import os
+
+          # This downloads buffalo_l models to ~/.insightface/models/buffalo_l
+          app = FaceAnalysis(name='buffalo_l', providers=['CPUExecutionProvider'])
+          app.prepare(ctx_id=-1, det_size=(640, 640))
+          print('InsightFace models downloaded successfully')
+
+          # Print location for debugging
+          home = os.path.expanduser('~')
+          models_path = os.path.join(home, '.insightface', 'models', 'buffalo_l')
+          print(f'Models location: {models_path}')
+          for f in os.listdir(models_path):
+              print(f'  - {f}')
+          "
+
+      - name: Initialize MediaPipe models
+        shell: bash
+        run: |
+          python -c "
+          import mediapipe as mp
+          # This downloads MediaPipe face mesh models
+          face_mesh = mp.solutions.face_mesh.FaceMesh(
+              static_image_mode=True,
+              max_num_faces=1,
+              refine_landmarks=True,
+              min_detection_confidence=0.5
+          )
+          face_mesh.close()
+          print('MediaPipe models initialized')
+          "
+
+      - name: Build with PyInstaller (macOS)
+        if: matrix.os == 'macos-latest'
+        run: |
+          pyinstaller build.spec
+          cd dist && zip -r ../FaceSwapUnified-macOS.zip FaceSwapUnified
+
+      - name: Build with PyInstaller (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          # Run PyInstaller
+          pyinstaller build.spec
+
+          # Create zip
+          Compress-Archive -Path dist\FaceSwapUnified -DestinationPath FaceSwapUnified-Windows.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.asset_name }}
+          retention-days: 30
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Get short SHA
+        id: slug
+        run: echo "sha=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: build-${{ steps.slug.outputs.sha }}
+          name: Build ${{ steps.slug.outputs.sha }}
+          body: |
+            Automated build from commit ${{ github.sha }}
+          files: |
+            artifacts/FaceSwapUnified-macOS/FaceSwapUnified-macOS.zip
+            artifacts/FaceSwapUnified-Windows/FaceSwapUnified-Windows.zip
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
