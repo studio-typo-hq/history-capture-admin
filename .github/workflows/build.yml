@@ -66,22 +66,6 @@ jobs:
               print(f'  - {f}')
           "
 
-      - name: Initialize MediaPipe models
-        shell: bash
-        run: |
-          python -c "
-          import mediapipe as mp
-          # This downloads MediaPipe face mesh models
-          face_mesh = mp.solutions.face_mesh.FaceMesh(
-              static_image_mode=True,
-              max_num_faces=1,
-              refine_landmarks=True,
-              min_detection_confidence=0.5
-          )
-          face_mesh.close()
-          print('MediaPipe models initialized')
-          "
-
       - name: Build with PyInstaller (macOS)
         if: matrix.os == 'macos-latest'
         run: |
