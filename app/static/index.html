@@ -408,6 +408,84 @@
             display: inline-block;
         }
 
+        /* Debug grid with reference image */
+        .debug-grid-with-image {
+            display: flex;
+            gap: 15px;
+        }
+
+        .debug-info-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .debug-ref-image {
+            width: 120px;
+            flex-shrink: 0;
+        }
+
+        .debug-ref-image img {
+            width: 100%;
+            height: auto;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .debug-ref-image img:hover {
+            border-color: #adb5bd;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transform: scale(1.02);
+        }
+
+        .ref-image-hint {
+            font-size: 0.6rem;
+            color: #868e96;
+            text-align: center;
+            margin-top: 4px;
+        }
+
+        /* Fullscreen image overlay */
+        .fullscreen-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .fullscreen-overlay.show {
+            display: flex;
+        }
+
+        .fullscreen-overlay img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .fullscreen-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            color: #fff;
+            font-size: 2rem;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .fullscreen-close:hover {
+            opacity: 1;
+        }
+
         /* Toast */
         .toast {
             position: fixed;
@@ -536,19 +614,26 @@
                 <!-- Target Match Section -->
                 <div class="debug-section">
                     <div class="debug-section-title">Target Match</div>
-                    <div class="debug-grid">
-                        <div class="debug-card">
-                            <div class="debug-card-label">Target Used</div>
-                            <div class="debug-card-value" id="match-target">-</div>
-                            <div class="debug-card-sub" id="match-folder">-</div>
+                    <div class="debug-grid-with-image">
+                        <div class="debug-info-col">
+                            <div class="debug-card">
+                                <div class="debug-card-label">Target Used</div>
+                                <div class="debug-card-value" id="match-target">-</div>
+                                <div class="debug-card-sub" id="match-folder">-</div>
+                            </div>
+                            <div class="debug-card">
+                                <div class="debug-card-label">Match Type</div>
+                                <div class="debug-card-value" id="match-type">-</div>
+                                <div class="debug-card-sub" id="match-image">-</div>
+                            </div>
+                            <div class="variation-key" id="variation-key" style="display: none;">-</div>
                         </div>
-                        <div class="debug-card">
-                            <div class="debug-card-label">Match Type</div>
-                            <div class="debug-card-value" id="match-type">-</div>
-                            <div class="debug-card-sub" id="match-image">-</div>
+                        <div class="debug-ref-image" id="ref-image-container" style="display: none;">
+                            <div class="debug-card-label">Reference Image</div>
+                            <img id="ref-image" src="" alt="Reference" onclick="openRefImageFullscreen()">
+                            <div class="ref-image-hint">Click to view full size</div>
                         </div>
                     </div>
-                    <div class="variation-key" id="variation-key" style="display: none;">-</div>
                 </div>
             </div>
 
@@ -574,12 +659,19 @@
 
     <div class="toast" id="toast"></div>
 
+    <!-- Fullscreen image overlay -->
+    <div class="fullscreen-overlay" id="fullscreen-overlay" onclick="closeFullscreen()">
+        <span class="fullscreen-close">&times;</span>
+        <img id="fullscreen-image" src="" alt="Full size">
+    </div>
+
     <script>
         let targets = [];
         let currentIndex = 0;
         let uploadedFile = null;
         let resultBlob = null;
         let showDebugInfo = false;
+        let currentRefImageUrl = null;
 
         document.addEventListener('DOMContentLoaded', async () => {
             // Check if debug mode is enabled
@@ -758,7 +850,25 @@
                 const keyEl = document.getElementById('variation-key');
                 keyEl.style.display = 'inline-block';
                 keyEl.textContent = `st${varKey.skin_tone}_g${varKey.glasses}_fh${varKey.facial_hair}_fs${varKey.face_shape}`;
+
+                // Reference image
+                if (matchInfo.image_path) {
+                    currentRefImageUrl = `/targets/${matchInfo.image_path}`;
+                    document.getElementById('ref-image').src = currentRefImageUrl;
+                    document.getElementById('ref-image-container').style.display = 'block';
+                }
             }
+        }
+
+        function openRefImageFullscreen() {
+            if (currentRefImageUrl) {
+                document.getElementById('fullscreen-image').src = currentRefImageUrl;
+                document.getElementById('fullscreen-overlay').classList.add('show');
+            }
+        }
+
+        function closeFullscreen() {
+            document.getElementById('fullscreen-overlay').classList.remove('show');
         }
 
         function downloadResult() {
@@ -775,6 +885,7 @@
         function resetAll() {
             uploadedFile = null;
             resultBlob = null;
+            currentRefImageUrl = null;
 
             document.getElementById('upload-preview').style.display = 'none';
             document.getElementById('upload-placeholder').style.display = 'block';
@@ -784,8 +895,9 @@
             document.getElementById('result-placeholder').style.display = 'block';
             document.getElementById('result-actions').style.display = 'none';
 
-            // Hide debug panel
+            // Hide debug panel and reference image
             document.getElementById('debug-panel').classList.remove('visible');
+            document.getElementById('ref-image-container').style.display = 'none';
         }
 
         function showToast(msg, isError = false) {

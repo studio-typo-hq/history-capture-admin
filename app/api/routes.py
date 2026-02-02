@@ -971,11 +971,15 @@ async def swap_face_with_analysis(
 
     # Build match info (ensure all values are JSON serializable)
     if matched_target and matched_variation_key:
+        # Build the relative image path for frontend
+        image_path = f"{matched_target.folder}/{target_path.name}"
+
         match_info = {
             "target_id": str(matched_target.id),
             "target_name": str(matched_target.name),
             "target_folder": str(matched_target.folder),
             "image_used": str(target_path.name),
+            "image_path": image_path,
             "is_exact_match": bool(is_exact_match),
             "variation_key": {
                 "skin_tone": int(matched_variation_key.skin_tone),
