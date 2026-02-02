@@ -306,11 +306,9 @@
             border-radius: 6px;
             padding: 10px;
             border: 1px solid #e0e0e0;
-            overflow-x: auto;
         }
 
         .matrix-cell {
-            min-width: 55px;
             min-height: 55px;
             border-radius: 4px;
             display: flex;
@@ -339,24 +337,32 @@
             color: #666;
             font-weight: 500;
             cursor: default;
-            text-align: center;
-            padding: 6px 4px;
-            font-size: 0.6rem;
-            min-width: 90px;
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 0.75rem;
+            min-width: 180px;
+            width: 180px;
             flex-direction: column;
-            line-height: 1.4;
+            align-items: flex-start;
+            line-height: 1.6;
+            gap: 3px;
         }
 
-        .row-header-main {
-            font-weight: 600;
-            color: #444;
-            font-size: 0.65rem;
+        .row-header-line {
+            display: block;
+            white-space: nowrap;
         }
 
-        .row-header-sub {
+        .row-header-label {
             font-weight: 400;
             color: #888;
-            font-size: 0.55rem;
+            font-size: 0.7rem;
+        }
+
+        .row-header-value {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.75rem;
         }
 
         .matrix-cell.has-image {
@@ -901,7 +907,7 @@
             let html = '';
 
             // Calculate grid columns: row-header + skin tone count
-            document.getElementById('big-matrix').style.gridTemplateColumns = `90px repeat(${stCount}, 1fr)`;
+            document.getElementById('big-matrix').style.gridTemplateColumns = `180px repeat(${stCount}, 1fr)`;
 
             // Header row: skin tones (0-indexed for ITA)
             html += '<div class="matrix-cell header"></div>';
@@ -916,12 +922,21 @@
             for (let g = 0; g < gCount; g++) {
                 for (let fh = 0; fh < fhCount; fh++) {
                     for (let fs = 0; fs < fsCount; fs++) {
-                        // Row header with better formatting
-                        const glassesText = G_LABELS[g];
+                        // Row header with readable labels
+                        const glassesText = g === 0 ? 'No Glasses' : 'Glasses';
                         html += `<div class="matrix-cell row-header">
-                            <span class="row-header-main">G${g} FH${fh} FS${fs}</span>
-                            <span class="row-header-sub">${glassesText}</span>
-                            <span class="row-header-sub">${FH_LABELS[fh]} | ${FS_LABELS[fs]}</span>
+                            <div class="row-header-line">
+                                <span class="row-header-label">Glasses:</span>
+                                <span class="row-header-value">${glassesText}</span>
+                            </div>
+                            <div class="row-header-line">
+                                <span class="row-header-label">Facial Hair:</span>
+                                <span class="row-header-value">${FH_LABELS[fh]}</span>
+                            </div>
+                            <div class="row-header-line">
+                                <span class="row-header-label">Face Shape:</span>
+                                <span class="row-header-value">${FS_LABELS[fs]}</span>
+                            </div>
                         </div>`;
 
                         // Cells for each skin tone (0-indexed)

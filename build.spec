@@ -149,7 +149,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='FaceSwapUnified',
-    debug=False,
+    debug=true,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
