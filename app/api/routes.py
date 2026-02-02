@@ -17,7 +17,7 @@ import os
 from typing import Optional
 from datetime import datetime
 
-from fastapi import APIRouter, File, UploadFile, Form, HTTPException, Query
+from fastapi import APIRouter, File, UploadFile, Form, HTTPException, Query, Body
 from fastapi.responses import Response, JSONResponse, StreamingResponse
 
 from .schemas import (
@@ -255,10 +255,10 @@ async def delete_target(
 async def add_variation(
     target_id: str,
     image: UploadFile = File(..., description="Variation image"),
-    skin_tone: int = Form(..., ge=1, le=10, description="Monk scale 1-10"),
+    skin_tone: int = Form(..., ge=0, description="ITA category index (0-based)"),
     glasses: int = Form(0, ge=0, le=1, description="0=no, 1=yes"),
-    facial_hair: int = Form(0, ge=0, le=4, description="0-4"),
-    face_shape: int = Form(0, ge=0, le=4, description="0-4")
+    facial_hair: int = Form(0, ge=0, description="Facial hair index (0-based)"),
+    face_shape: int = Form(0, ge=0, description="Face shape index (0-based)")
 ):
     """Add a variation image to a target for specific parameters."""
     db = get_database()
@@ -308,10 +308,10 @@ async def add_variation(
 @router.delete("/targets/{target_id}/variations")
 async def delete_variation(
     target_id: str,
-    skin_tone: int = Query(..., ge=1, le=10),
+    skin_tone: int = Query(..., ge=0, description="ITA category index (0-based)"),
     glasses: int = Query(0, ge=0, le=1),
-    facial_hair: int = Query(0, ge=0, le=4),
-    face_shape: int = Query(0, ge=0, le=4),
+    facial_hair: int = Query(0, ge=0, description="Facial hair index (0-based)"),
+    face_shape: int = Query(0, ge=0, description="Face shape index (0-based)"),
     delete_file: bool = Query(False, description="Also delete the image file")
 ):
     """Remove a specific variation from a target by its parameter combination."""
@@ -723,6 +723,57 @@ async def get_config():
     }
 
 
+# ============ Attribute Configuration Endpoints ============
+
+@router.get("/config/attributes")
+async def get_attribute_config():
+    """Get current attribute configuration."""
+    from ..config_manager import get_config_manager
+    manager = get_config_manager()
+    return manager.get_config_dict()
+
+
+@router.put("/config/attributes")
+async def update_attribute_config(config: dict = Body(...)):
+    """
+    Update attribute configuration.
+
+    Expects v2.0 format with bucket-based thresholds:
+    {
+        "version": "2.0",
+        "attributes": {
+            "skin_tone": {
+                "metric": "ita_angle",
+                "metric_range": [-90, 60],
+                "unit": "degrees",
+                "buckets": [
+                    {"label": "Very Light", "min": 55, "max": 60, "color": "#f6ede4"},
+                    ...
+                ]
+            },
+            ...
+        }
+    }
+    """
+    from ..config_manager import get_config_manager
+    manager = get_config_manager()
+
+    try:
+        updated = manager.update_config(config)
+        return updated.to_dict()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/config/attributes/reset")
+async def reset_attribute_config():
+    """Reset attribute configuration to defaults."""
+    from ..config_manager import get_config_manager
+    manager = get_config_manager()
+    config = manager.reset_to_defaults()
+    return {"status": "reset", "config": config.to_dict()}
+
+
 @router.get("/export")
 async def export_data():
     """
@@ -754,7 +805,9 @@ async def export_data():
     return StreamingResponse(
         zip_buffer,
         media_type="application/zip",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
     )
 
 

@@ -62,9 +62,10 @@ app = FastAPI(
     Unified face analysis and face swap system.
 
     ## Features
-    - Analyze faces for: glasses, skin tone (Monk Scale 1-10), facial hair, face shape
+    - Analyze faces for: glasses, skin tone (ITA categories), facial hair, face shape
     - Auto-match to best target image based on attributes
     - Perform face swaps using InsightFace
+    - Configurable attribute ranges via /admin/config
 
     ## Endpoints
     - `POST /analyze` - Analyze a face image
@@ -72,6 +73,7 @@ app = FastAPI(
     - `POST /match` - Find best matching target for a face
     - `POST /swap` - Perform face swap
     - `POST /process` - Full pipeline (analyze + match + swap)
+    - `GET /config/attributes` - Get attribute configuration
     """,
     version="1.0.0",
     lifespan=lifespan
@@ -120,6 +122,15 @@ async def admin():
     if admin_path.exists():
         return FileResponse(str(admin_path))
     return {"error": "Admin panel not found"}
+
+
+@app.get("/admin/config")
+async def admin_config():
+    """Serve the attribute configuration page."""
+    config_path = static_dir / "config.html"
+    if config_path.exists():
+        return FileResponse(str(config_path))
+    return {"error": "Config page not found"}
 
 
 if __name__ == "__main__":

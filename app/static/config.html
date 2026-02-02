@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attribute Configuration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .header {
+            height: 50px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e0e0e0;
+            background: #fff;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .header a {
+            color: #888;
+            text-decoration: none;
+            font-size: 0.75rem;
+        }
+
+        .header a:hover {
+            color: #555;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #fff;
+            color: #666;
+            border: 1px solid #ddd;
+        }
+
+        .btn-secondary:hover {
+            background: #f5f5f5;
+            border-color: #bbb;
+        }
+
+        .btn-danger {
+            background: #fff;
+            color: #e57373;
+            border: 1px solid #e57373;
+        }
+
+        .btn-danger:hover {
+            background: #e57373;
+            color: white;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+
+        .description {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .description p {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .description .warning {
+            margin-top: 10px;
+            padding: 10px;
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            color: #856404;
+            font-size: 0.8rem;
+        }
+
+        .attr-card {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .attr-card.modified {
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 1px #4CAF50;
+        }
+
+        .attr-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            background: #fafafa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .attr-header h3 {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #333;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .attr-header .modified-badge {
+            background: #4CAF50;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.65rem;
+            font-weight: 500;
+        }
+
+        .attr-meta {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .attr-meta .metric {
+            font-size: 0.7rem;
+            color: #888;
+            background: #eee;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .attr-meta .range {
+            font-size: 0.7rem;
+            color: #666;
+        }
+
+        .attr-body {
+            padding: 15px;
+        }
+
+        .bucket-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .bucket-table th {
+            text-align: left;
+            padding: 8px 10px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .bucket-table td {
+            padding: 10px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 0.85rem;
+        }
+
+        .bucket-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .bucket-index {
+            width: 30px;
+            text-align: center;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .bucket-label {
+            min-width: 120px;
+        }
+
+        .bucket-range {
+            color: #666;
+            font-family: monospace;
+        }
+
+        .bucket-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            display: inline-block;
+        }
+
+        .attr-actions {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #f0f0f0;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Bottom Save Bar */
+        .save-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border-top: 1px solid #e0e0e0;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+            z-index: 100;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        }
+
+        .save-bar .changes-indicator {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .save-bar .changes-indicator.has-changes {
+            color: #4CAF50;
+            font-weight: 500;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: #fff;
+            border-radius: 8px;
+            width: 550px;
+            max-height: 85vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .modal-header h3 {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            color: #888;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 15px 20px;
+            border-top: 1px solid #e0e0e0;
+            background: #fafafa;
+        }
+
+        .bucket-editor {
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bucket-editor-item {
+            display: grid;
+            grid-template-columns: 30px 1fr 80px 80px 40px 30px;
+            gap: 8px;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .bucket-editor-item:last-child {
+            border-bottom: none;
+        }
+
+        .bucket-editor-item .idx {
+            text-align: center;
+            font-weight: 600;
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .bucket-editor-item input[type="text"],
+        .bucket-editor-item input[type="number"] {
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        .bucket-editor-item input[type="number"] {
+            text-align: right;
+        }
+
+        .bucket-editor-item input[type="color"] {
+            width: 36px;
+            height: 28px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 2px;
+        }
+
+        .bucket-editor-item .remove-btn {
+            background: none;
+            border: none;
+            color: #ccc;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .bucket-editor-item .remove-btn:hover {
+            color: #e57373;
+        }
+
+        .bucket-editor-header {
+            display: grid;
+            grid-template-columns: 30px 1fr 80px 80px 40px 30px;
+            gap: 8px;
+            padding: 8px 10px;
+            background: #f8f8f8;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #888;
+            text-transform: uppercase;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .add-bucket-btn {
+            width: 100%;
+            padding: 10px;
+            background: #fafafa;
+            border: none;
+            color: #666;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .add-bucket-btn:hover {
+            background: #f0f0f0;
+        }
+
+        /* Confirm Modal */
+        .confirm-modal {
+            width: 450px;
+        }
+
+        .confirm-modal .warning-icon {
+            font-size: 2rem;
+            text-align: center;
+            color: #ffc107;
+            margin-bottom: 15px;
+        }
+
+        .confirm-modal p {
+            font-size: 0.9rem;
+            color: #333;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+
+        .confirm-modal .warning-text {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            padding: 10px;
+            font-size: 0.8rem;
+            color: #856404;
+            margin-bottom: 15px;
+        }
+
+        .confirm-modal .backup-section {
+            background: #e3f2fd;
+            border: 1px solid #2196F3;
+            border-radius: 4px;
+            padding: 15px;
+        }
+
+        .confirm-modal .backup-section p {
+            font-size: 0.85rem;
+            color: #1565C0;
+            margin-bottom: 10px;
+        }
+
+        .confirm-modal .backup-section .btn {
+            width: 100%;
+        }
+
+        /* Status message */
+        .status {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            padding: 12px 20px;
+            background: #333;
+            color: white;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+            z-index: 1001;
+        }
+
+        .status.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .status.error {
+            background: #e57373;
+        }
+
+        .status.success {
+            background: #81c784;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Attribute Configuration</h1>
+        <div class="header-actions">
+            <button class="btn btn-danger" onclick="confirmReset()">Reset to Defaults</button>
+            <a href="/admin">Back to Admin Panel</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="description">
+            <p>Configure the attribute buckets used for face matching. Define the numerical thresholds for each category. Click "Edit Buckets" to modify, then "Save All Changes" at the bottom.</p>
+            <div class="warning">
+                <strong>Warning:</strong> Saving changes will invalidate existing target variation mappings.
+                All target variation images will be deleted and need to be re-uploaded.
+            </div>
+        </div>
+
+        <div id="cards-container">
+            <!-- Cards will be rendered by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Bottom Save Bar -->
+    <div class="save-bar">
+        <span class="changes-indicator" id="changes-indicator">No unsaved changes</span>
+        <button class="btn btn-secondary" onclick="discardChanges()" id="discard-btn" disabled>Discard Changes</button>
+        <button class="btn btn-primary" onclick="openSaveModal()" id="save-btn" disabled>Save All Changes</button>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Edit Attribute</h3>
+                <button class="modal-close" onclick="closeEditModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="bucket-editor-header">
+                    <span>#</span>
+                    <span>Label</span>
+                    <span>Min</span>
+                    <span>Max</span>
+                    <span>Color</span>
+                    <span></span>
+                </div>
+                <div class="bucket-editor" id="bucket-editor">
+                    <!-- Buckets will be rendered here -->
+                </div>
+                <button class="add-bucket-btn" onclick="addBucket()">
+                    <span>+</span> Add Bucket
+                </button>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="applyAttributeChanges()">Apply Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Save Modal -->
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal confirm-modal">
+            <div class="modal-header">
+                <h3>Save Configuration</h3>
+                <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="warning-icon">&#9888;</div>
+                <p>You are about to save configuration changes.</p>
+                <div class="warning-text">
+                    <strong>Warning:</strong> This will delete all existing target variation images.
+                    You will need to re-upload images for each target after this change.
+                </div>
+                <div class="backup-section">
+                    <p><strong>Recommended:</strong> Download a backup before saving.</p>
+                    <button class="btn btn-secondary" onclick="downloadBackupOnly()">
+                        Download Backup (ZIP)
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="doSave()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Confirm Modal -->
+    <div class="modal-overlay" id="reset-modal">
+        <div class="modal confirm-modal">
+            <div class="modal-header">
+                <h3>Reset to Defaults</h3>
+                <button class="modal-close" onclick="closeResetModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="warning-icon">&#9888;</div>
+                <p>Reset all attributes to default values?</p>
+                <div class="warning-text">
+                    <strong>Warning:</strong> This will delete all existing target variation images.
+                    You will need to re-upload images for each target after this change.
+                </div>
+                <div class="backup-section">
+                    <p><strong>Recommended:</strong> Download a backup before resetting.</p>
+                    <button class="btn btn-secondary" onclick="downloadBackupOnly()">
+                        Download Backup (ZIP)
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeResetModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="doReset()">Reset to Defaults</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status message -->
+    <div class="status" id="status"></div>
+
+    <script>
+        // Original config from server (unchanged)
+        let originalConfig = null;
+        // Working config (with user modifications)
+        let workingConfig = null;
+        // Currently editing attribute
+        let editingAttribute = null;
+        let editingBuckets = [];
+        let editingMetric = null;
+        let editingMetricRange = null;
+        let editingUnit = null;
+
+        // Load config on page load
+        async function loadConfig() {
+            try {
+                const res = await fetch('/config/attributes');
+                if (!res.ok) throw new Error('Failed to load config');
+                originalConfig = await res.json();
+                workingConfig = JSON.parse(JSON.stringify(originalConfig));
+                renderCards();
+                updateSaveBar();
+            } catch (e) {
+                showStatus('Failed to load configuration: ' + e.message, 'error');
+            }
+        }
+
+        function hasUnsavedChanges() {
+            return JSON.stringify(originalConfig) !== JSON.stringify(workingConfig);
+        }
+
+        function getModifiedAttributes() {
+            const modified = [];
+            if (!originalConfig || !workingConfig) return modified;
+
+            for (const key of ['skin_tone', 'glasses', 'facial_hair', 'face_shape']) {
+                if (JSON.stringify(originalConfig.attributes[key]) !== JSON.stringify(workingConfig.attributes[key])) {
+                    modified.push(key);
+                }
+            }
+            return modified;
+        }
+
+        function updateSaveBar() {
+            const hasChanges = hasUnsavedChanges();
+            const modified = getModifiedAttributes();
+
+            const indicator = document.getElementById('changes-indicator');
+            const saveBtn = document.getElementById('save-btn');
+            const discardBtn = document.getElementById('discard-btn');
+
+            if (hasChanges) {
+                indicator.textContent = `${modified.length} attribute(s) modified`;
+                indicator.classList.add('has-changes');
+                saveBtn.disabled = false;
+                discardBtn.disabled = false;
+            } else {
+                indicator.textContent = 'No unsaved changes';
+                indicator.classList.remove('has-changes');
+                saveBtn.disabled = true;
+                discardBtn.disabled = true;
+            }
+        }
+
+        function renderCards() {
+            const container = document.getElementById('cards-container');
+            const attrs = workingConfig.attributes;
+            const modified = getModifiedAttributes();
+
+            container.innerHTML = '';
+
+            const order = [
+                {key: 'skin_tone', title: 'SKIN TONE'},
+                {key: 'glasses', title: 'GLASSES'},
+                {key: 'facial_hair', title: 'FACIAL HAIR'},
+                {key: 'face_shape', title: 'FACE SHAPE'}
+            ];
+
+            for (const {key, title} of order) {
+                const attr = attrs[key];
+                if (attr) {
+                    container.innerHTML += renderCard(key, title, attr, modified.includes(key));
+                }
+            }
+        }
+
+        function renderCard(key, title, attr, isModified) {
+            const [minRange, maxRange] = attr.metric_range;
+            const unit = attr.unit || '';
+
+            let bucketsHtml = '';
+            for (let i = 0; i < attr.buckets.length; i++) {
+                const bucket = attr.buckets[i];
+                const color = bucket.color || null;
+                const rangeStr = `${bucket.min}${unit} to ${bucket.max}${unit}`;
+
+                bucketsHtml += `
+                    <tr>
+                        <td class="bucket-index">${i}</td>
+                        <td class="bucket-label">${bucket.label}</td>
+                        <td class="bucket-range">${rangeStr}</td>
+                        <td>${color ? `<span class="bucket-color" style="background: ${color}"></span>` : '-'}</td>
+                    </tr>
+                `;
+            }
+
+            return `
+                <div class="attr-card ${isModified ? 'modified' : ''}" data-key="${key}">
+                    <div class="attr-header">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <h3>${title}</h3>
+                            ${isModified ? '<span class="modified-badge">Modified</span>' : ''}
+                        </div>
+                        <div class="attr-meta">
+                            <span class="metric">${attr.metric}</span>
+                            <span class="range">Range: ${minRange}${unit} to ${maxRange}${unit}</span>
+                        </div>
+                    </div>
+                    <div class="attr-body">
+                        <table class="bucket-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px">#</th>
+                                    <th>Label</th>
+                                    <th>Threshold Range</th>
+                                    <th style="width: 50px">Color</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${bucketsHtml}
+                            </tbody>
+                        </table>
+                        <div class="attr-actions">
+                            <button class="btn btn-secondary" onclick="editAttribute('${key}')">Edit Buckets</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function editAttribute(key) {
+            editingAttribute = key;
+            const attr = workingConfig.attributes[key];
+            editingBuckets = attr.buckets.map(b => ({...b}));
+            editingMetric = attr.metric;
+            editingMetricRange = [...attr.metric_range];
+            editingUnit = attr.unit;
+
+            const titles = {
+                skin_tone: 'SKIN TONE',
+                glasses: 'GLASSES',
+                facial_hair: 'FACIAL HAIR',
+                face_shape: 'FACE SHAPE'
+            };
+            document.getElementById('modal-title').textContent = `Edit ${titles[key] || key}`;
+            renderBucketEditor();
+            document.getElementById('edit-modal').classList.add('active');
+        }
+
+        function renderBucketEditor() {
+            const editor = document.getElementById('bucket-editor');
+            const showColors = editingAttribute === 'skin_tone';
+
+            let html = '';
+            for (let i = 0; i < editingBuckets.length; i++) {
+                const bucket = editingBuckets[i];
+                const color = bucket.color || '#cccccc';
+
+                html += `
+                    <div class="bucket-editor-item" data-index="${i}">
+                        <span class="idx">${i}</span>
+                        <input type="text" value="${bucket.label}" onchange="updateBucket(${i}, 'label', this.value)" placeholder="Label">
+                        <input type="number" step="any" value="${bucket.min}" onchange="updateBucket(${i}, 'min', parseFloat(this.value))" placeholder="Min">
+                        <input type="number" step="any" value="${bucket.max}" onchange="updateBucket(${i}, 'max', parseFloat(this.value))" placeholder="Max">
+                        ${showColors ? `<input type="color" value="${color}" onchange="updateBucket(${i}, 'color', this.value)">` : '<span></span>'}
+                        <button class="remove-btn" onclick="removeBucket(${i})">&times;</button>
+                    </div>
+                `;
+            }
+
+            editor.innerHTML = html;
+        }
+
+        function updateBucket(index, field, value) {
+            editingBuckets[index][field] = value;
+        }
+
+        function addBucket() {
+            const lastBucket = editingBuckets[editingBuckets.length - 1];
+            const newMin = lastBucket ? lastBucket.max : editingMetricRange[0];
+            const newMax = editingMetricRange[1];
+
+            editingBuckets.push({
+                label: 'New Bucket',
+                min: newMin,
+                max: newMax,
+                color: editingAttribute === 'skin_tone' ? '#cccccc' : undefined
+            });
+            renderBucketEditor();
+        }
+
+        function removeBucket(index) {
+            if (editingBuckets.length <= 1) {
+                showStatus('Must have at least 1 bucket', 'error');
+                return;
+            }
+            editingBuckets.splice(index, 1);
+            renderBucketEditor();
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.remove('active');
+            editingAttribute = null;
+            editingBuckets = [];
+        }
+
+        function applyAttributeChanges() {
+            if (!editingAttribute) return;
+
+            // Sort buckets by min value
+            const sortedBuckets = [...editingBuckets].sort((a, b) => a.min - b.min);
+
+            // Validate each bucket
+            for (let i = 0; i < sortedBuckets.length; i++) {
+                const b = sortedBuckets[i];
+                if (!b.label || !b.label.trim()) {
+                    showStatus(`Bucket "${b.label || 'unnamed'}": Label cannot be empty`, 'error');
+                    return;
+                }
+                if (b.min >= b.max) {
+                    showStatus(`Bucket "${b.label}": Min (${b.min}) must be less than Max (${b.max})`, 'error');
+                    return;
+                }
+            }
+
+            // Check for overlaps and gaps
+            for (let i = 0; i < sortedBuckets.length - 1; i++) {
+                const current = sortedBuckets[i];
+                const next = sortedBuckets[i + 1];
+
+                if (current.max > next.min) {
+                    showStatus(`Overlap: "${current.label}" (max: ${current.max}) overlaps "${next.label}" (min: ${next.min})`, 'error');
+                    return;
+                }
+
+                if (current.max < next.min) {
+                    showStatus(`Gap between "${current.label}" (max: ${current.max}) and "${next.label}" (min: ${next.min})`, 'error');
+                    return;
+                }
+            }
+
+            // Check coverage of metric range
+            const [rangeMin, rangeMax] = editingMetricRange;
+            const firstBucket = sortedBuckets[0];
+            const lastBucket = sortedBuckets[sortedBuckets.length - 1];
+
+            if (firstBucket.min > rangeMin) {
+                showStatus(`First bucket starts at ${firstBucket.min}, but range starts at ${rangeMin}`, 'error');
+                return;
+            }
+
+            if (lastBucket.max < rangeMax) {
+                showStatus(`Last bucket ends at ${lastBucket.max}, but range ends at ${rangeMax}`, 'error');
+                return;
+            }
+
+            // Apply to working config
+            workingConfig.attributes[editingAttribute] = {
+                metric: editingMetric,
+                metric_range: editingMetricRange,
+                unit: editingUnit,
+                buckets: sortedBuckets
+            };
+
+            closeEditModal();
+            renderCards();
+            updateSaveBar();
+            showStatus('Changes applied. Click "Save All Changes" to save to server.', 'success');
+        }
+
+        function discardChanges() {
+            if (!confirm('Discard all unsaved changes?')) return;
+            workingConfig = JSON.parse(JSON.stringify(originalConfig));
+            renderCards();
+            updateSaveBar();
+            showStatus('Changes discarded', 'success');
+        }
+
+        function openSaveModal() {
+            document.getElementById('confirm-modal').classList.add('active');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.remove('active');
+        }
+
+        async function downloadBackupOnly() {
+            showStatus('Preparing backup...', 'info');
+            try {
+                const res = await fetch('/export');
+                if (!res.ok) {
+                    throw new Error('Export failed');
+                }
+
+                // Get filename from Content-Disposition header or generate one
+                const disposition = res.headers.get('Content-Disposition');
+                let filename = 'faceswap_backup.zip';
+                if (disposition) {
+                    const match = disposition.match(/filename="?([^";\n]+)"?/);
+                    if (match) filename = match[1];
+                }
+
+                // Convert response to blob and trigger download
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+
+                showStatus('Backup downloaded!', 'success');
+            } catch (e) {
+                console.error('Export error:', e);
+                showStatus('Failed to download backup', 'error');
+            }
+        }
+
+        async function doSave() {
+            try {
+                showStatus('Saving configuration...', 'info');
+
+                const res = await fetch('/config/attributes', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(workingConfig)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Failed to save');
+                }
+
+                // Delete all variations
+                await deleteAllVariations();
+
+                // Update original config
+                originalConfig = await res.json();
+                workingConfig = JSON.parse(JSON.stringify(originalConfig));
+
+                renderCards();
+                updateSaveBar();
+                closeConfirmModal();
+                showStatus('Configuration saved. All target variations cleared.', 'success');
+            } catch (e) {
+                showStatus('Failed to save: ' + e.message, 'error');
+            }
+        }
+
+        async function deleteAllVariations() {
+            try {
+                const targetsRes = await fetch('/targets');
+                const targetsData = await targetsRes.json();
+
+                for (const target of targetsData.targets || []) {
+                    const targetRes = await fetch(`/targets/${target.id}`);
+                    const targetData = await targetRes.json();
+
+                    for (const variation of targetData.variations || []) {
+                        await fetch(
+                            `/targets/${target.id}/variations?skin_tone=${variation.skin_tone}&glasses=${variation.glasses}&facial_hair=${variation.facial_hair}&face_shape=${variation.face_shape}&delete_file=true`,
+                            { method: 'DELETE' }
+                        );
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to clear variations:', e);
+            }
+        }
+
+        function confirmReset() {
+            document.getElementById('reset-modal').classList.add('active');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.remove('active');
+        }
+
+        async function doReset() {
+            try {
+                showStatus('Resetting configuration...', 'info');
+
+                const res = await fetch('/config/attributes/reset', {
+                    method: 'POST'
+                });
+
+                if (!res.ok) throw new Error('Failed to reset');
+
+                await deleteAllVariations();
+
+                const data = await res.json();
+                originalConfig = data.config;
+                workingConfig = JSON.parse(JSON.stringify(originalConfig));
+
+                renderCards();
+                updateSaveBar();
+                closeResetModal();
+                showStatus('Configuration reset to defaults. All variations cleared.', 'success');
+            } catch (e) {
+                showStatus('Failed to reset: ' + e.message, 'error');
+            }
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = 'status show ' + (type || '');
+            setTimeout(() => {
+                status.classList.remove('show');
+            }, 4000);
+        }
+
+        // Warn before leaving with unsaved changes
+        window.addEventListener('beforeunload', (e) => {
+            if (hasUnsavedChanges()) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        // Initialize
+        loadConfig();
+    </script>
+</body>
+</html>

@@ -38,11 +38,12 @@ class SkinToneResult:
     dominant_color_hex: str
     lab_values: Tuple[float, float, float]  # L*, a*, b*
 
-    # ITA Classification
+    # ITA Classification (primary)
     ita_angle: float
     ita_category: str  # Very Light, Light, Intermediate, Tan, Brown, Dark
+    ita_category_index: int  # 0-5 index for matrix matching
 
-    # Monk Skin Tone Scale (1-10)
+    # Monk Skin Tone Scale (1-10) - legacy, kept for backwards compatibility
     monk_scale: int
     monk_description: str
 
@@ -51,7 +52,7 @@ class SkinToneResult:
     skin_mask: Optional[np.ndarray] = None
 
     def __str__(self) -> str:
-        return f"Skin: MST-{self.monk_scale} ({self.ita_category}), ITA: {self.ita_angle:.1f}"
+        return f"Skin: {self.ita_category} (ITA: {self.ita_angle:.1f}, Index: {self.ita_category_index})"
 
 
 # Monk Skin Tone Scale descriptions
@@ -111,10 +112,10 @@ class SkinToneClassifier:
         # Calculate ITA angle
         ita = calculate_ita(L, b)
 
-        # Classify ITA category
-        ita_category = self._classify_ita(ita)
+        # Classify ITA category and get index
+        ita_category, ita_category_index = self._classify_ita_with_index(ita)
 
-        # Map to Monk Scale
+        # Map to Monk Scale (legacy, kept for backwards compatibility)
         monk_scale = self._ita_to_monk_scale(ita)
         monk_description = MONK_SCALE_DESCRIPTIONS.get(monk_scale, "Unknown")
 
@@ -129,6 +130,7 @@ class SkinToneClassifier:
             lab_values=lab_values,
             ita_angle=ita,
             ita_category=ita_category,
+            ita_category_index=ita_category_index,
             monk_scale=monk_scale,
             monk_description=monk_description,
             sample_points=sample_points,
@@ -237,6 +239,13 @@ class SkinToneClassifier:
             if ita > threshold:
                 return category
         return "Dark"
+
+    def _classify_ita_with_index(self, ita: float) -> Tuple[str, int]:
+        """Classify ITA angle into category and return both category name and index."""
+        for i, (threshold, category) in enumerate(ITA_CATEGORIES):
+            if ita > threshold:
+                return category, i
+        return "Dark", len(ITA_CATEGORIES) - 1
 
     def _ita_to_monk_scale(self, ita: float) -> int:
         """

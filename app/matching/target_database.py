@@ -6,11 +6,13 @@ Each of the 9 targets has:
 - A main/default image
 - Variations keyed by parameter combinations (all numeric for matrix view)
 
-Parameters (all numeric):
-- skin_tone: 1-10 (Monk scale)
+Parameters (all numeric, ranges from config):
+- skin_tone: 0-5 (ITA category index: Very Light=0, Light=1, Intermediate=2, Tan=3, Brown=4, Dark=5)
 - glasses: 0 or 1 (no/yes)
 - facial_hair: 0-4 (clean=0, stubble=1, mustache=2, goatee=3, full=4)
 - face_shape: 0-4 (oval=0, round=1, square=2, oblong=3, heart=4)
+
+All ranges are user-configurable via the ConfigManager.
 """
 
 import json
@@ -29,7 +31,50 @@ logger = logging.getLogger(__name__)
 # Base directory for targets
 TARGETS_DIR = DATA_DIR / "targets"
 
-# Parameter labels for display
+
+def _get_config_manager():
+    """Lazy import to avoid circular dependency."""
+    from ..config_manager import get_config_manager
+    return get_config_manager()
+
+
+def get_facial_hair_labels() -> Dict[int, str]:
+    """Get facial hair labels from config."""
+    config = _get_config_manager().get_config()
+    return {i: label for i, label in enumerate(config.facial_hair.labels)}
+
+
+def get_face_shape_labels() -> Dict[int, str]:
+    """Get face shape labels from config."""
+    config = _get_config_manager().get_config()
+    return {i: label for i, label in enumerate(config.face_shape.labels)}
+
+
+def get_skin_tone_labels() -> Dict[int, str]:
+    """Get skin tone labels from config."""
+    config = _get_config_manager().get_config()
+    return {i: label for i, label in enumerate(config.skin_tone.labels)}
+
+
+def get_skin_tone_range() -> Tuple[int, int]:
+    """Get skin tone index range (0 to count-1)."""
+    config = _get_config_manager().get_config()
+    return (0, config.skin_tone.count - 1)
+
+
+def get_facial_hair_range() -> Tuple[int, int]:
+    """Get facial hair index range (0 to count-1)."""
+    config = _get_config_manager().get_config()
+    return (0, config.facial_hair.count - 1)
+
+
+def get_face_shape_range() -> Tuple[int, int]:
+    """Get face shape index range (0 to count-1)."""
+    config = _get_config_manager().get_config()
+    return (0, config.face_shape.count - 1)
+
+
+# Legacy static labels (kept for backwards compatibility with direct imports)
 FACIAL_HAIR_LABELS = {0: "Clean", 1: "Stubble", 2: "Mustache", 3: "Goatee", 4: "Full Beard"}
 FACE_SHAPE_LABELS = {0: "Oval", 1: "Round", 2: "Square", 3: "Oblong", 4: "Heart"}
 
@@ -39,11 +84,12 @@ class VariationKey:
     """
     Key identifying a specific parameter combination.
     All values are numeric for easy matrix display.
+    Ranges are user-configurable via ConfigManager.
     """
-    skin_tone: int  # 1-10
+    skin_tone: int  # 0-5 (ITA category index, configurable)
     glasses: int  # 0 or 1
-    facial_hair: int  # 0-4
-    face_shape: int  # 0-4
+    facial_hair: int  # 0-4 (configurable)
+    face_shape: int  # 0-4 (configurable)
 
     def to_key_string(self) -> str:
         """Generate unique string key for this combination."""
@@ -148,6 +194,11 @@ class Target:
 
     def get_variations_list(self) -> List[Dict]:
         """Get flat list of all variations for display."""
+        # Get dynamic labels from config
+        fh_labels = get_facial_hair_labels()
+        fs_labels = get_face_shape_labels()
+        st_labels = get_skin_tone_labels()
+
         return [
             {
                 "id": v.id,
@@ -157,8 +208,9 @@ class Target:
                 "glasses": v.key.glasses,
                 "facial_hair": v.key.facial_hair,
                 "face_shape": v.key.face_shape,
-                "facial_hair_label": FACIAL_HAIR_LABELS.get(v.key.facial_hair, "Unknown"),
-                "face_shape_label": FACE_SHAPE_LABELS.get(v.key.face_shape, "Unknown"),
+                "skin_tone_label": st_labels.get(v.key.skin_tone, f"Skin Tone {v.key.skin_tone}"),
+                "facial_hair_label": fh_labels.get(v.key.facial_hair, f"Facial Hair {v.key.facial_hair}"),
+                "face_shape_label": fs_labels.get(v.key.face_shape, f"Face Shape {v.key.face_shape}"),
             }
             for v in self.variations.values()
         ]
@@ -418,23 +470,52 @@ def reset_database():
 
 @dataclass
 class TargetAttributes:
-    """Legacy: Attributes for matching."""
+    """Attributes for matching - uses ITA index for skin tone."""
     glasses: bool
-    skin_tone_monk: int
+    skin_tone_ita_index: int  # 0-5 ITA category index
     facial_hair: str
     face_shape: str
 
     def to_variation_key(self) -> VariationKey:
         """Convert to numeric VariationKey."""
-        fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
-        fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
+        # Build maps from config labels (lowercased)
+        config = _get_config_manager().get_config()
+
+        fh_map = {label.lower(): i for i, label in enumerate(config.facial_hair.labels)}
+        fs_map = {label.lower(): i for i, label in enumerate(config.face_shape.labels)}
 
         return VariationKey(
-            skin_tone=self.skin_tone_monk,
+            skin_tone=self.skin_tone_ita_index,
             glasses=1 if self.glasses else 0,
-            facial_hair=fh_map.get(self.facial_hair, 0),
-            face_shape=fs_map.get(self.face_shape, 0),
+            facial_hair=fh_map.get(self.facial_hair.lower(), 0),
+            face_shape=fs_map.get(self.face_shape.lower(), 0),
         )
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def monk_to_ita_index(monk_scale: int) -> int:
+    """
+    Convert legacy Monk scale (1-10) to ITA category index (0-5).
+
+    Mapping:
+    - Monk 1, 2 → ITA 0 (Very Light)
+    - Monk 3, 4 → ITA 1 (Light)
+    - Monk 5, 6 → ITA 2 (Intermediate)
+    - Monk 7 → ITA 3 (Tan)
+    - Monk 8 → ITA 4 (Brown)
+    - Monk 9, 10 → ITA 5 (Dark)
+    """
+    if monk_scale <= 2:
+        return 0
+    elif monk_scale <= 4:
+        return 1
+    elif monk_scale <= 6:
+        return 2
+    elif monk_scale == 7:
+        return 3
+    elif monk_scale == 8:
+        return 4
+    else:
+        return 5

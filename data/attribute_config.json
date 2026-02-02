@@ -1,0 +1,137 @@
+{
+  "version": "2.0",
+  "updated": "2026-02-02T12:43:41.326482",
+  "attributes": {
+    "skin_tone": {
+      "metric": "ita_angle",
+      "metric_range": [
+        -90,
+        60
+      ],
+      "unit": "degrees",
+      "buckets": [
+        {
+          "label": "Darkdss",
+          "min": -90,
+          "max": -30,
+          "color": "#4a3728"
+        },
+        {
+          "label": "Brown",
+          "min": -30,
+          "max": 10,
+          "color": "#8b6547"
+        },
+        {
+          "label": "Tan",
+          "min": 10,
+          "max": 28,
+          "color": "#b8956d"
+        },
+        {
+          "label": "Intermediate",
+          "min": 28,
+          "max": 41,
+          "color": "#d0b896"
+        },
+        {
+          "label": "Light",
+          "min": 41,
+          "max": 55,
+          "color": "#e8d4c4"
+        },
+        {
+          "label": "Very Light",
+          "min": 55,
+          "max": 60,
+          "color": "#f6ede4"
+        }
+      ]
+    },
+    "glasses": {
+      "metric": "confidence",
+      "metric_range": [
+        0,
+        1
+      ],
+      "unit": "",
+      "buckets": [
+        {
+          "label": "No",
+          "min": 0,
+          "max": 0.5
+        },
+        {
+          "label": "Yes",
+          "min": 0.5,
+          "max": 1
+        }
+      ]
+    },
+    "facial_hair": {
+      "metric": "coverage_percentage",
+      "metric_range": [
+        0,
+        100
+      ],
+      "unit": "%",
+      "buckets": [
+        {
+          "label": "Clean",
+          "min": 0,
+          "max": 5
+        },
+        {
+          "label": "Stubble",
+          "min": 5,
+          "max": 15
+        },
+        {
+          "label": "Short",
+          "min": 15,
+          "max": 30
+        },
+        {
+          "label": "Medium",
+          "min": 30,
+          "max": 50
+        },
+        {
+          "label": "Full",
+          "min": 50,
+          "max": 100
+        }
+      ]
+    },
+    "face_shape": {
+      "metric": "length_width_ratio",
+      "metric_range": [
+        0.8,
+        2
+      ],
+      "unit": "",
+      "buckets": [
+        {
+          "label": "Round",
+          "min": 0.8,
+          "max": 1.35
+        },
+        {
+          "label": "Square",
+          "min": 1.35,
+          "max": 1.45
+        },
+        {
+          "label": "Oval",
+          "min": 1.45,
+          "max": 1.7
+        },
+        {
+          "label": "Oblong",
+          "min": 1.7,
+          "max": 2
+        }
+      ]
+    }
+  }
+}

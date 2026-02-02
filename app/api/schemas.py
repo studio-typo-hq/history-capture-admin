@@ -2,23 +2,51 @@
 Pydantic schemas for API request/response models.
 
 All parameters are numeric for the matrix view:
-- skin_tone: 1-10
+- skin_tone: 0-5 (ITA categories: Very Light=0, Light=1, Intermediate=2, Tan=3, Brown=4, Dark=5)
 - glasses: 0 or 1
-- facial_hair: 0-4 (clean=0, stubble=1, mustache=2, goatee=3, full=4)
-- face_shape: 0-4 (oval=0, round=1, square=2, oblong=3, heart=4)
+- facial_hair: 0-N (configurable)
+- face_shape: 0-N (configurable)
 """
 
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
 
+# ============ Attribute Configuration Schemas ============
+
+class AttributeConfigSchema(BaseModel):
+    """Configuration for a single attribute."""
+    count: int = Field(..., ge=1, description="Number of buckets/categories")
+    labels: List[str] = Field(..., description="Labels for each bucket")
+    colors: Optional[List[str]] = Field(None, description="Colors for display (skin tone)")
+    ita_thresholds: Optional[List[float]] = Field(None, description="ITA angle thresholds (skin tone)")
+
+
+class FullAttributeConfigSchema(BaseModel):
+    """Complete attribute configuration."""
+    version: str = "1.0"
+    updated: Optional[str] = None
+    skin_tone: AttributeConfigSchema
+    glasses: AttributeConfigSchema
+    facial_hair: AttributeConfigSchema
+    face_shape: AttributeConfigSchema
+
+
+class AttributeConfigResponse(BaseModel):
+    """Response wrapper for attribute config."""
+    version: str
+    updated: Optional[str]
+    attributes: Dict[str, AttributeConfigSchema]
+
+
 # ============ Analysis Schemas ============
 
 class SkinToneInfo(BaseModel):
-    monk_scale: int = Field(..., ge=1, le=10, description="Monk Skin Tone Scale (1-10)")
-    ita_angle: float = Field(..., description="ITA angle in degrees")
+    category_index: int = Field(..., ge=0, description="ITA category index (0-5)")
     category: str = Field(..., description="ITA category (Very Light, Light, etc.)")
+    ita_angle: float = Field(..., description="ITA angle in degrees")
     hex_color: str = Field(..., description="Dominant skin color as hex")
+    monk_scale: Optional[int] = Field(None, ge=1, le=10, description="Monk Skin Tone Scale (1-10) - legacy")
 
 
 class FacialHairInfo(BaseModel):
@@ -60,10 +88,10 @@ class AnalysisResponse(BaseModel):
 
 class VariationKeySchema(BaseModel):
     """All numeric parameters for matrix view."""
-    skin_tone: int = Field(..., ge=1, le=10, description="Monk scale 1-10")
-    glasses: int = Field(0, ge=0, le=1, description="0=no, 1=yes")
-    facial_hair: int = Field(0, ge=0, le=4, description="0=clean, 1=stubble, 2=mustache, 3=goatee, 4=full")
-    face_shape: int = Field(0, ge=0, le=4, description="0=oval, 1=round, 2=square, 3=oblong, 4=heart")
+    skin_tone: int = Field(..., ge=0, description="ITA category index (0-5)")
+    glasses: int = Field(0, ge=0, description="0=no, 1=yes (configurable)")
+    facial_hair: int = Field(0, ge=0, description="Facial hair index (configurable)")
+    face_shape: int = Field(0, ge=0, description="Face shape index (configurable)")
 
 
 class VariationSchema(BaseModel):
@@ -120,10 +148,10 @@ class TargetUpdateRequest(BaseModel):
 
 class VariationAddRequest(BaseModel):
     """Add a variation to a target."""
-    skin_tone: int = Field(..., ge=1, le=10)
-    glasses: int = Field(0, ge=0, le=1)
-    facial_hair: int = Field(0, ge=0, le=4)
-    face_shape: int = Field(0, ge=0, le=4)
+    skin_tone: int = Field(..., ge=0, description="ITA category index")
+    glasses: int = Field(0, ge=0, description="Glasses index")
+    facial_hair: int = Field(0, ge=0, description="Facial hair index")
+    face_shape: int = Field(0, ge=0, description="Face shape index")
 
 
 # ============ Matching Schemas ============

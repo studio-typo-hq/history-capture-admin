@@ -29,11 +29,12 @@ class FaceAttributes:
     # Glasses
     glasses: bool
 
-    # Skin tone
-    skin_tone_monk: int  # 1-10
+    # Skin tone (ITA-based, primary for matching)
+    skin_tone_ita_index: int  # 0-5 ITA category index for matching
     skin_tone_ita: float
     skin_tone_category: str
     skin_tone_hex: str
+    skin_tone_monk: int  # 1-10 (legacy, kept for backwards compatibility)
 
     # Facial hair
     facial_hair_style: str  # clean, stubble, short, medium, full
@@ -52,7 +53,8 @@ class FaceAttributes:
         """Get attributes needed for target matching."""
         return {
             "glasses": bool(self.glasses),
-            "skin_tone_monk": int(self.skin_tone_monk),
+            "skin_tone_ita_index": int(self.skin_tone_ita_index),
+            "skin_tone_monk": int(self.skin_tone_monk),  # legacy
             "facial_hair": str(self.facial_hair_style),
             "face_shape": str(self.face_shape),
         }
@@ -98,10 +100,11 @@ class UnifiedAnalysisResult:
 
         if self.skin_tone_result:
             result["skin_tone"] = {
-                "monk_scale": int(self.skin_tone_result.monk_scale),
-                "ita_angle": float(round(self.skin_tone_result.ita_angle, 2)),
+                "category_index": int(self.skin_tone_result.ita_category_index),
                 "category": str(self.skin_tone_result.ita_category),
+                "ita_angle": float(round(self.skin_tone_result.ita_angle, 2)),
                 "hex_color": str(self.skin_tone_result.dominant_color_hex),
+                "monk_scale": int(self.skin_tone_result.monk_scale),  # legacy
             }
 
         if self.beard_result:
@@ -206,10 +209,11 @@ class UnifiedPipeline:
         # Convert numpy types to native Python types for JSON serialization
         attributes = FaceAttributes(
             glasses=bool(glasses_result.glasses_detected),
-            skin_tone_monk=int(skin_tone_result.monk_scale),
+            skin_tone_ita_index=int(skin_tone_result.ita_category_index),
             skin_tone_ita=float(skin_tone_result.ita_angle),
             skin_tone_category=str(skin_tone_result.ita_category),
             skin_tone_hex=str(skin_tone_result.dominant_color_hex),
+            skin_tone_monk=int(skin_tone_result.monk_scale),
             facial_hair_style=str(beard_result.style),
             facial_hair_coverage=float(beard_result.coverage_percentage),
             facial_hair_detected=bool(beard_result.beard_detected),

@@ -92,6 +92,22 @@
             border-color: #bbb;
         }
 
+        .btn-delete-target {
+            padding: 6px 12px;
+            background: #fff;
+            color: #e57373;
+            border: 1px solid #e57373;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-delete-target:hover {
+            background: #e57373;
+            color: white;
+        }
+
         .container {
             display: flex;
             height: calc(100vh - 40px);
@@ -610,6 +626,7 @@
         <h1>Target Manager</h1>
         <div style="display: flex; gap: 15px; align-items: center;">
             <button class="export-btn" onclick="exportData()">Export Backup</button>
+            <a href="/admin/config">Configure Attributes</a>
             <a href="/">Back to App</a>
         </div>
     </header>
@@ -633,46 +650,19 @@
 
             <div class="matrix-container" id="matrix-container">
                 <div class="matrix-header">
-                    <h2 id="selected-target-name">Target Name</h2>
-                    <div class="matrix-info">
-                        <span id="variation-count">0</span> variations |
-                        Folder: <span id="target-folder">-</span>
+                    <div>
+                        <h2 id="selected-target-name">Target Name</h2>
+                        <div class="matrix-info">
+                            <span id="variation-count">0</span> variations |
+                            Folder: <span id="target-folder">-</span>
+                        </div>
                     </div>
+                    <button class="btn-delete-target" onclick="deleteTarget()">Delete Target</button>
                 </div>
 
-                <!-- Parameter Reference -->
-                <div class="param-labels">
-                    <div class="param-label">
-                        <span class="title">Skin Tone</span>
-                        <div class="values">1-10 (Monk Scale)</div>
-                    </div>
-                    <div class="param-label">
-                        <span class="title">Glasses</span>
-                        <div class="values">
-                            <span class="value">0: No</span>
-                            <span class="value">1: Yes</span>
-                        </div>
-                    </div>
-                    <div class="param-label">
-                        <span class="title">Facial Hair</span>
-                        <div class="values">
-                            <span class="value">0: Clean</span>
-                            <span class="value">1: Stubble</span>
-                            <span class="value">2: Mustache</span>
-                            <span class="value">3: Goatee</span>
-                            <span class="value">4: Full</span>
-                        </div>
-                    </div>
-                    <div class="param-label">
-                        <span class="title">Face Shape</span>
-                        <div class="values">
-                            <span class="value">0: Oval</span>
-                            <span class="value">1: Round</span>
-                            <span class="value">2: Square</span>
-                            <span class="value">3: Oblong</span>
-                            <span class="value">4: Heart</span>
-                        </div>
-                    </div>
+                <!-- Parameter Reference (dynamically rendered) -->
+                <div class="param-labels" id="param-labels">
+                    <!-- Populated by JavaScript from config -->
                 </div>
 
                 <!-- Big Matrix -->
@@ -758,12 +748,13 @@
     <div class="toast" id="toast"></div>
 
     <script>
-        const FH_LABELS = ['Clean', 'Stubble', 'Mustache', 'Goatee', 'Full'];
-        const FS_LABELS = ['Oval', 'Round', 'Square', 'Oblong', 'Heart'];
-        const SKIN_COLORS = [
-            '#f6ede4', '#f3e7db', '#f7ead0', '#eadaba', '#d7bd96',
-            '#c9a87c', '#a07444', '#825c43', '#604134', '#3a312a'
-        ];
+        // Config-driven labels (loaded from /config/attributes)
+        let CONFIG = null;
+        let ST_LABELS = [];
+        let ST_COLORS = [];
+        let G_LABELS = [];
+        let FH_LABELS = [];
+        let FS_LABELS = [];
 
         let targets = [];
         let selectedTargetId = null;
@@ -772,7 +763,76 @@
         let varImageFile = null;
         let pendingVariation = null;
 
-        document.addEventListener('DOMContentLoaded', loadTargets);
+        document.addEventListener('DOMContentLoaded', init);
+
+        async function init() {
+            await loadConfig();
+            await loadTargets();
+        }
+
+        async function loadConfig() {
+            try {
+                const res = await fetch('/config/attributes');
+                if (!res.ok) throw new Error('Failed to load config');
+                CONFIG = await res.json();
+
+                // Extract labels from config v2.0 (bucket-based format)
+                const attrs = CONFIG.attributes;
+
+                // v2.0 format has buckets array with {label, min, max, color}
+                ST_LABELS = attrs.skin_tone.buckets.map(b => b.label);
+                ST_COLORS = attrs.skin_tone.buckets.map(b => b.color || '#cccccc');
+                G_LABELS = attrs.glasses.buckets.map(b => b.label);
+                FH_LABELS = attrs.facial_hair.buckets.map(b => b.label);
+                FS_LABELS = attrs.face_shape.buckets.map(b => b.label);
+
+                renderParamLabels();
+            } catch (e) {
+                console.error('Failed to load config:', e);
+                // Fallback defaults
+                ST_LABELS = ['Very Light', 'Light', 'Intermediate', 'Tan', 'Brown', 'Dark'];
+                ST_COLORS = ['#f6ede4', '#e8d4c4', '#d0b896', '#b8956d', '#8b6547', '#4a3728'];
+                G_LABELS = ['No', 'Yes'];
+                FH_LABELS = ['Clean', 'Stubble', 'Short', 'Medium', 'Full'];
+                FS_LABELS = ['Round', 'Square', 'Oval', 'Oblong'];
+                renderParamLabels();
+            }
+        }
+
+        function renderParamLabels() {
+            const container = document.getElementById('param-labels');
+
+            // Skin Tone
+            let stValues = ST_LABELS.map((l, i) => `<span class="value">${i}: ${l}</span>`).join('');
+
+            // Glasses
+            let gValues = G_LABELS.map((l, i) => `<span class="value">${i}: ${l}</span>`).join('');
+
+            // Facial Hair
+            let fhValues = FH_LABELS.map((l, i) => `<span class="value">${i}: ${l}</span>`).join('');
+
+            // Face Shape
+            let fsValues = FS_LABELS.map((l, i) => `<span class="value">${i}: ${l}</span>`).join('');
+
+            container.innerHTML = `
+                <div class="param-label">
+                    <span class="title">Skin Tone (ITA)</span>
+                    <div class="values">${stValues}</div>
+                </div>
+                <div class="param-label">
+                    <span class="title">Glasses</span>
+                    <div class="values">${gValues}</div>
+                </div>
+                <div class="param-label">
+                    <span class="title">Facial Hair</span>
+                    <div class="values">${fhValues}</div>
+                </div>
+                <div class="param-label">
+                    <span class="title">Face Shape</span>
+                    <div class="values">${fsValues}</div>
+                </div>
+            `;
+        }
 
         async function loadTargets() {
             try {
@@ -825,6 +885,12 @@
         function renderMatrix() {
             if (!selectedTarget) return;
 
+            // Get counts from config
+            const stCount = ST_LABELS.length;
+            const gCount = G_LABELS.length;
+            const fhCount = FH_LABELS.length;
+            const fsCount = FS_LABELS.length;
+
             // Create a map of existing variations by key
             const varMap = {};
             (selectedTarget.variations || []).forEach(v => {
@@ -834,32 +900,32 @@
 
             let html = '';
 
-            // Calculate grid columns: row-header + 10 skin tones
-            document.getElementById('big-matrix').style.gridTemplateColumns = `90px repeat(10, 1fr)`;
+            // Calculate grid columns: row-header + skin tone count
+            document.getElementById('big-matrix').style.gridTemplateColumns = `90px repeat(${stCount}, 1fr)`;
 
-            // Header row: skin tones
+            // Header row: skin tones (0-indexed for ITA)
             html += '<div class="matrix-cell header"></div>';
-            for (let st = 1; st <= 10; st++) {
+            for (let st = 0; st < stCount; st++) {
                 html += `<div class="matrix-cell header">
-                    <div class="skin-swatch" style="background: ${SKIN_COLORS[st-1]}"></div>
-                    <div>ST ${st}</div>
+                    <div class="skin-swatch" style="background: ${ST_COLORS[st]}"></div>
+                    <div>${ST_LABELS[st]}</div>
                 </div>`;
             }
 
-            // Data rows
-            for (let g = 0; g <= 1; g++) {
-                for (let fh = 0; fh <= 4; fh++) {
-                    for (let fs = 0; fs <= 4; fs++) {
+            // Data rows (all 0-indexed now)
+            for (let g = 0; g < gCount; g++) {
+                for (let fh = 0; fh < fhCount; fh++) {
+                    for (let fs = 0; fs < fsCount; fs++) {
                         // Row header with better formatting
-                        const glassesText = g ? 'Glasses' : 'No Glasses';
+                        const glassesText = G_LABELS[g];
                         html += `<div class="matrix-cell row-header">
                             <span class="row-header-main">G${g} FH${fh} FS${fs}</span>
                             <span class="row-header-sub">${glassesText}</span>
                             <span class="row-header-sub">${FH_LABELS[fh]} | ${FS_LABELS[fs]}</span>
                         </div>`;
 
-                        // Cells for each skin tone
-                        for (let st = 1; st <= 10; st++) {
+                        // Cells for each skin tone (0-indexed)
+                        for (let st = 0; st < stCount; st++) {
                             const key = `${st}_${g}_${fh}_${fs}`;
                             const variation = varMap[key];
 
@@ -947,8 +1013,9 @@
         function openVariationModal(st, g, fh, fs) {
             pendingVariation = { st, g, fh, fs };
 
-            document.getElementById('var-st').textContent = st;
-            document.getElementById('var-g').textContent = g === 1 ? 'Yes (1)' : 'No (0)';
+            // Use dynamic labels from config
+            document.getElementById('var-st').textContent = `${ST_LABELS[st]} (${st})`;
+            document.getElementById('var-g').textContent = `${G_LABELS[g]} (${g})`;
             document.getElementById('var-fh').textContent = `${FH_LABELS[fh]} (${fh})`;
             document.getElementById('var-fs').textContent = `${FS_LABELS[fs]} (${fs})`;
 
@@ -1034,6 +1101,33 @@
             }
         }
 
+        async function deleteTarget() {
+            if (!selectedTargetId) return;
+
+            const targetName = selectedTarget?.name || 'this target';
+            if (!confirm(`Delete "${targetName}" and all its variations?\n\nThis will also delete all image files.`)) return;
+
+            try {
+                const res = await fetch(`/targets/${selectedTargetId}?delete_folder=true`, {
+                    method: 'DELETE'
+                });
+
+                if (res.ok) {
+                    showToast('Target deleted', 'success');
+                    selectedTargetId = null;
+                    selectedTarget = null;
+                    document.getElementById('matrix-container').classList.remove('active');
+                    document.getElementById('no-selection').style.display = 'flex';
+                    loadTargets();
+                } else {
+                    const err = await res.json();
+                    showToast(err.detail || 'Failed to delete', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to delete target', 'error');
+            }
+        }
+
         function showToast(msg, type = 'info') {
             const toast = document.getElementById('toast');
             toast.textContent = msg;
@@ -1044,29 +1138,34 @@
         async function exportData() {
             showToast('Preparing backup...', 'info');
             try {
-                const response = await fetch('/export');
-                if (!response.ok) {
+                const res = await fetch('/export');
+                if (!res.ok) {
                     throw new Error('Export failed');
                 }
-                const blob = await response.blob();
+
+                // Get filename from Content-Disposition header or generate one
+                const disposition = res.headers.get('Content-Disposition');
+                let filename = 'faceswap_backup.zip';
+                if (disposition) {
+                    const match = disposition.match(/filename="?([^";\n]+)"?/);
+                    if (match) filename = match[1];
+                }
+
+                // Convert response to blob and trigger download
+                const blob = await res.blob();
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                // Get filename from Content-Disposition header or use default
-                const contentDisposition = response.headers.get('Content-Disposition');
-                let filename = 'faceswap_backup.zip';
-                if (contentDisposition) {
-                    const match = contentDisposition.match(/filename=(.+)/);
-                    if (match) filename = match[1];
-                }
                 a.download = filename;
                 document.body.appendChild(a);
                 a.click();
+                document.body.removeChild(a);
                 window.URL.revokeObjectURL(url);
-                a.remove();
+
                 showToast('Backup downloaded!', 'success');
             } catch (e) {
-                showToast('Failed to export data', 'error');
+                console.error('Export error:', e);
+                showToast('Failed to download backup', 'error');
             }
         }
     </script>
