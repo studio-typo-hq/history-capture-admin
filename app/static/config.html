@@ -524,8 +524,8 @@
         <div class="description">
             <p>Configure the attribute buckets used for face matching. Define the numerical thresholds for each category. Click "Edit Buckets" to modify, then "Save All Changes" at the bottom.</p>
             <div class="warning">
-                <strong>Warning:</strong> Saving changes will invalidate existing target variation mappings.
-                All target variation images will be deleted and need to be re-uploaded.
+                <strong>Note:</strong> Adjusting min/max ranges within existing buckets is safe.
+                Target images are only deleted when the <em>number of categories</em> changes.
             </div>
         </div>
 
@@ -579,13 +579,12 @@
                 <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="warning-icon">&#9888;</div>
+                <div class="warning-icon" id="save-warning-icon">&#9888;</div>
                 <p>You are about to save configuration changes.</p>
-                <div class="warning-text">
-                    <strong>Warning:</strong> This will delete all existing target variation images.
-                    You will need to re-upload images for each target after this change.
+                <div class="warning-text" id="save-warning-text">
+                    <!-- Will be populated dynamically -->
                 </div>
-                <div class="backup-section">
+                <div class="backup-section" id="save-backup-section">
                     <p><strong>Recommended:</strong> Download a backup before saving.</p>
                     <button class="btn btn-secondary" onclick="downloadBackupOnly()">
                         Download Backup (ZIP)
@@ -918,6 +917,27 @@
         }
 
         function openSaveModal() {
+            // Check if bucket counts changed - only then will images be deleted
+            const attrsWithBucketChanges = getAttributesWithBucketCountChanges();
+            const warningIcon = document.getElementById('save-warning-icon');
+            const warningText = document.getElementById('save-warning-text');
+            const backupSection = document.getElementById('save-backup-section');
+
+            if (attrsWithBucketChanges.length > 0) {
+                warningIcon.style.display = 'block';
+                warningText.innerHTML = `<strong>Warning:</strong> Bucket count changed for: <strong>${attrsWithBucketChanges.join(', ')}</strong>.<br>
+                    All target variation images will be deleted. You will need to re-upload images after this change.`;
+                warningText.style.color = '#e57373';
+                warningText.style.display = 'block';
+                backupSection.style.display = 'block';
+            } else {
+                warningIcon.style.display = 'none';
+                warningText.innerHTML = `<strong>Safe save:</strong> Only min/max ranges changed. Target images will be preserved.`;
+                warningText.style.color = '#4CAF50';
+                warningText.style.display = 'block';
+                backupSection.style.display = 'none';
+            }
+
             document.getElementById('confirm-modal').classList.add('active');
         }
 
@@ -959,9 +979,26 @@
             }
         }
 
+        // Check if bucket count changed for any attribute
+        function getAttributesWithBucketCountChanges() {
+            const changed = [];
+            for (const attr of Object.keys(workingConfig)) {
+                const origBuckets = originalConfig[attr]?.buckets || [];
+                const newBuckets = workingConfig[attr]?.buckets || [];
+                if (origBuckets.length !== newBuckets.length) {
+                    changed.push(attr);
+                }
+            }
+            return changed;
+        }
+
         async function doSave() {
             try {
                 showStatus('Saving configuration...', 'info');
+
+                // Check which attributes have bucket count changes
+                const attrsWithBucketChanges = getAttributesWithBucketCountChanges();
+                const needsVariationDelete = attrsWithBucketChanges.length > 0;
 
                 const res = await fetch('/config/attributes', {
                     method: 'PUT',
@@ -974,8 +1011,10 @@
                     throw new Error(err.detail || 'Failed to save');
                 }
 
-                // Delete all variations
-                await deleteAllVariations();
+                // Only delete variations if bucket counts changed
+                if (needsVariationDelete) {
+                    await deleteAllVariations();
+                }
 
                 // Update original config
                 originalConfig = await res.json();
@@ -984,7 +1023,12 @@
                 renderCards();
                 updateSaveBar();
                 closeConfirmModal();
-                showStatus('Configuration saved. All target variations cleared.', 'success');
+
+                if (needsVariationDelete) {
+                    showStatus(`Configuration saved. Variations cleared (bucket count changed for: ${attrsWithBucketChanges.join(', ')}).`, 'success');
+                } else {
+                    showStatus('Configuration saved successfully.', 'success');
+                }
             } catch (e) {
                 showStatus('Failed to save: ' + e.message, 'error');
             }
