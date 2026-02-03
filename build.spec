@@ -36,6 +36,7 @@ datas = [
     ('app/static', 'app/static'),
     ('models/inswapper_128.onnx', 'models'),
     ('data/targets', 'data/targets'),
+    ('data/attribute_config.json', 'data'),
 ]
 
 # Add InsightFace buffalo_l models if they exist
