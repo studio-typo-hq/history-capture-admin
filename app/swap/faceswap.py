@@ -17,6 +17,14 @@ from ..core.model_manager import get_model_manager
 logger = logging.getLogger(__name__)
 
 
+def get_face_area(face) -> float:
+    """Calculate face bounding box area for sorting."""
+    bbox = face.bbox  # [x1, y1, x2, y2]
+    width = bbox[2] - bbox[0]
+    height = bbox[3] - bbox[1]
+    return width * height
+
+
 @dataclass
 class SwapResult:
     """Result from face swap operation."""
@@ -104,8 +112,11 @@ class FaceSwapper:
                 target_faces_count=0
             )
 
-        # Use first detected face from source
-        source_face = source_faces[0]
+        # Sort source faces by area (largest first) to match MediaPipe behavior
+        source_faces_sorted = sorted(source_faces, key=get_face_area, reverse=True)
+
+        # Use largest face from source
+        source_face = source_faces_sorted[0]
 
         # Swap face onto all detected faces in target
         result = target_image.copy()
