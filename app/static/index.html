@@ -818,8 +818,8 @@
                 // Skin tone
                 const skinTone = analysis.skin_tone;
                 document.getElementById('skin-tone-swatch').style.backgroundColor = skinTone.hex_color || '#ccc';
-                document.getElementById('skin-tone-value').textContent = `Monk ${skinTone.monk_scale}`;
-                document.getElementById('skin-tone-sub').textContent = `${skinTone.category || '-'} (ITA: ${skinTone.ita_angle || '-'})`;
+                document.getElementById('skin-tone-value').textContent = skinTone.category || '-';
+                document.getElementById('skin-tone-sub').textContent = `ITA: ${skinTone.ita_angle || '-'}`;
 
                 // Glasses
                 const glasses = analysis.glasses;

@@ -33,10 +33,21 @@ from ..matching.target_database import get_database, VariationKey, TARGETS_DIR
 from ..matching.matcher import get_matcher
 from ..swap.faceswap import get_face_swapper
 from ..config import SHOW_DEBUG_INFO
+from ..config_manager import get_config_manager
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _build_variation_key(result, config_mgr) -> VariationKey:
+    """Build VariationKey using configurable bucket indices from raw metric values."""
+    return VariationKey(
+        skin_tone=config_mgr.ita_to_bucket_index(result.skin_tone_result.ita_angle) if result.skin_tone_result else 0,
+        glasses=config_mgr.glasses_confidence_to_bucket_index(result.glasses_result.raw_score) if result.glasses_result else 0,
+        facial_hair=config_mgr.coverage_to_bucket_index(result.beard_result.coverage_percentage) if result.beard_result else 0,
+        face_shape=config_mgr.ratio_to_bucket_index(result.face_shape_result.length_to_width_ratio) if result.face_shape_result else 0,
+    )
 
 
 # ============ Analysis Endpoints ============
@@ -135,8 +146,6 @@ async def analyze_bulk(
 
     pipeline = get_pipeline()
     matcher = get_matcher()
-
-    from ..config_manager import get_config_manager
     config_mgr = get_config_manager()
 
     fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
@@ -207,8 +216,8 @@ async def analyze_bulk(
         if skin_tone_info:
             idx = config_mgr.ita_to_bucket_index(skin_tone_info.ita_angle)
             bucket_st = config_mgr.get_skin_tone_label(idx)
-        if glasses_info:
-            idx = config_mgr.glasses_confidence_to_bucket_index(glasses_info.confidence)
+        if glasses_info and result.glasses_result:
+            idx = config_mgr.glasses_confidence_to_bucket_index(result.glasses_result.raw_score)
             bucket_gl = config_mgr.get_glasses_label(idx)
         if beard_info:
             idx = config_mgr.coverage_to_bucket_index(beard_info.coverage)
@@ -218,12 +227,7 @@ async def analyze_bulk(
             bucket_fs = config_mgr.get_face_shape_label(idx)
 
         # Build variation key for matching
-        key = VariationKey(
-            skin_tone=result.attributes.skin_tone_monk,
-            glasses=1 if result.attributes.glasses else 0,
-            facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-            face_shape=fs_map.get(result.attributes.face_shape, 0)
-        )
+        key = _build_variation_key(result, config_mgr)
 
         # Find matching target
         if target_id:
@@ -515,16 +519,8 @@ async def find_matching_target(
             detail=result.error_message or "No face detected"
         )
 
-    # Map analysis to numeric key
-    fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
-    fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
-
-    key = VariationKey(
-        skin_tone=result.attributes.skin_tone_monk,
-        glasses=1 if result.attributes.glasses else 0,
-        facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-        face_shape=fs_map.get(result.attributes.face_shape, 0)
-    )
+    config_mgr = get_config_manager()
+    key = _build_variation_key(result, config_mgr)
 
     db = get_database()
 
@@ -590,10 +586,9 @@ async def swap_face(
     """
     source_bytes = await source.read()
     db = get_database()
+    config_mgr = get_config_manager()
 
     target_path = None
-    fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
-    fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
 
     if target_id:
         target = db.get_target(target_id)
@@ -605,12 +600,7 @@ async def swap_face(
             result = pipeline.analyze_from_bytes(source_bytes)
 
             if result.face_detected:
-                key = VariationKey(
-                    skin_tone=result.attributes.skin_tone_monk,
-                    glasses=1 if result.attributes.glasses else 0,
-                    facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-                    face_shape=fs_map.get(result.attributes.face_shape, 0)
-                )
+                key = _build_variation_key(result, config_mgr)
                 filename, path, _ = target.get_best_match(key)
             else:
                 filename = target.default_image
@@ -628,12 +618,7 @@ async def swap_face(
         if not result.face_detected:
             raise HTTPException(status_code=400, detail="No face detected")
 
-        key = VariationKey(
-            skin_tone=result.attributes.skin_tone_monk,
-            glasses=1 if result.attributes.glasses else 0,
-            facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-            face_shape=fs_map.get(result.attributes.face_shape, 0)
-        )
+        key = _build_variation_key(result, config_mgr)
 
         # Find match across all targets
         targets = db.get_all_targets()
@@ -726,15 +711,11 @@ async def full_pipeline(
             )
 
         # Map to numeric key
+        config_mgr = get_config_manager()
         fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
         fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
 
-        key = VariationKey(
-            skin_tone=analysis_result.attributes.skin_tone_monk,
-            glasses=1 if analysis_result.attributes.glasses else 0,
-            facial_hair=fh_map.get(analysis_result.attributes.facial_hair_style, 0),
-            face_shape=fs_map.get(analysis_result.attributes.face_shape, 0)
-        )
+        key = _build_variation_key(analysis_result, config_mgr)
 
         # Step 2: Find match
         target_path = None
@@ -985,11 +966,7 @@ async def swap_face_with_analysis(
     """
     source_bytes = await source.read()
     db = get_database()
-
-    fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
-    fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
-    fh_names = {0: "Clean Shaven", 1: "Stubble", 2: "Mustache", 3: "Goatee", 4: "Full Beard"}
-    fs_names = {0: "Oval", 1: "Round", 2: "Square", 3: "Oblong", 4: "Heart"}
+    config_mgr = get_config_manager()
 
     analysis_data = None
     match_info = None
@@ -1008,12 +985,7 @@ async def swap_face_with_analysis(
             result = pipeline.analyze_from_bytes(source_bytes)
 
             if result.face_detected:
-                key = VariationKey(
-                    skin_tone=result.attributes.skin_tone_monk,
-                    glasses=1 if result.attributes.glasses else 0,
-                    facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-                    face_shape=fs_map.get(result.attributes.face_shape, 0)
-                )
+                key = _build_variation_key(result, config_mgr)
                 filename, path, is_exact_match = target.get_best_match(key)
                 matched_variation_key = key
 
@@ -1022,7 +994,7 @@ async def swap_face_with_analysis(
                     "skin_tone": {
                         "monk_scale": int(result.attributes.skin_tone_monk),
                         "ita_angle": round(float(result.skin_tone_result.ita_angle), 2) if result.skin_tone_result else None,
-                        "category": str(result.skin_tone_result.ita_category) if result.skin_tone_result else None,
+                        "category": config_mgr.get_skin_tone_label(key.skin_tone),
                         "hex_color": str(result.skin_tone_result.dominant_color_hex) if result.skin_tone_result else None
                     },
                     "glasses": {
@@ -1031,15 +1003,15 @@ async def swap_face_with_analysis(
                     },
                     "facial_hair": {
                         "style": str(result.attributes.facial_hair_style),
-                        "style_id": int(fh_map.get(result.attributes.facial_hair_style, 0)),
-                        "style_name": fh_names.get(fh_map.get(result.attributes.facial_hair_style, 0), "Unknown"),
+                        "style_id": int(key.facial_hair),
+                        "style_name": config_mgr.get_facial_hair_label(key.facial_hair),
                         "coverage": round(float(result.beard_result.coverage_percentage), 1) if result.beard_result else 0,
                         "detected": bool(result.beard_result.beard_detected) if result.beard_result else False
                     },
                     "face_shape": {
                         "shape": str(result.attributes.face_shape),
-                        "shape_id": int(fs_map.get(result.attributes.face_shape, 0)),
-                        "shape_name": fs_names.get(fs_map.get(result.attributes.face_shape, 0), "Unknown"),
+                        "shape_id": int(key.face_shape),
+                        "shape_name": config_mgr.get_face_shape_label(key.face_shape),
                         "ratio": round(float(result.face_shape_result.length_to_width_ratio), 2) if result.face_shape_result else None
                     }
                 }
@@ -1060,12 +1032,7 @@ async def swap_face_with_analysis(
         if not result.face_detected:
             raise HTTPException(status_code=400, detail="No face detected")
 
-        key = VariationKey(
-            skin_tone=result.attributes.skin_tone_monk,
-            glasses=1 if result.attributes.glasses else 0,
-            facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
-            face_shape=fs_map.get(result.attributes.face_shape, 0)
-        )
+        key = _build_variation_key(result, config_mgr)
         matched_variation_key = key
 
         # Build analysis data (convert numpy types to Python native)
@@ -1073,7 +1040,7 @@ async def swap_face_with_analysis(
             "skin_tone": {
                 "monk_scale": int(result.attributes.skin_tone_monk),
                 "ita_angle": round(float(result.skin_tone_result.ita_angle), 2) if result.skin_tone_result else None,
-                "category": str(result.skin_tone_result.ita_category) if result.skin_tone_result else None,
+                "category": config_mgr.get_skin_tone_label(key.skin_tone),
                 "hex_color": str(result.skin_tone_result.dominant_color_hex) if result.skin_tone_result else None
             },
             "glasses": {
@@ -1082,15 +1049,15 @@ async def swap_face_with_analysis(
             },
             "facial_hair": {
                 "style": str(result.attributes.facial_hair_style),
-                "style_id": int(fh_map.get(result.attributes.facial_hair_style, 0)),
-                "style_name": fh_names.get(fh_map.get(result.attributes.facial_hair_style, 0), "Unknown"),
+                "style_id": int(key.facial_hair),
+                "style_name": config_mgr.get_facial_hair_label(key.facial_hair),
                 "coverage": round(float(result.beard_result.coverage_percentage), 1) if result.beard_result else 0,
                 "detected": bool(result.beard_result.beard_detected) if result.beard_result else False
             },
             "face_shape": {
                 "shape": str(result.attributes.face_shape),
-                "shape_id": int(fs_map.get(result.attributes.face_shape, 0)),
-                "shape_name": fs_names.get(fs_map.get(result.attributes.face_shape, 0), "Unknown"),
+                "shape_id": int(key.face_shape),
+                "shape_name": config_mgr.get_face_shape_label(key.face_shape),
                 "ratio": round(float(result.face_shape_result.length_to_width_ratio), 2) if result.face_shape_result else None
             }
         }
@@ -1145,12 +1112,13 @@ async def swap_face_with_analysis(
             "is_exact_match": bool(is_exact_match),
             "variation_key": {
                 "skin_tone": int(matched_variation_key.skin_tone),
+                "skin_tone_text": config_mgr.get_skin_tone_label(matched_variation_key.skin_tone),
                 "glasses": int(matched_variation_key.glasses),
-                "glasses_text": "Yes" if matched_variation_key.glasses else "No",
+                "glasses_text": config_mgr.get_glasses_label(matched_variation_key.glasses),
                 "facial_hair": int(matched_variation_key.facial_hair),
-                "facial_hair_text": fh_names.get(matched_variation_key.facial_hair, "Unknown"),
+                "facial_hair_text": config_mgr.get_facial_hair_label(matched_variation_key.facial_hair),
                 "face_shape": int(matched_variation_key.face_shape),
-                "face_shape_text": fs_names.get(matched_variation_key.face_shape, "Unknown")
+                "face_shape_text": config_mgr.get_face_shape_label(matched_variation_key.face_shape)
             }
         }
 
