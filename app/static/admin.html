@@ -392,6 +392,41 @@
             color: #888;
         }
 
+        /* Cell tooltip */
+        .matrix-cell .cell-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 100;
+            margin-bottom: 8px;
+            line-height: 1.6;
+            text-align: left;
+        }
+
+        .matrix-cell .cell-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #333;
+        }
+
+        .matrix-cell:not(.header):not(.row-header):hover .cell-tooltip {
+            opacity: 1;
+        }
+
         .cell-overlay {
             position: absolute;
             inset: 0;
@@ -944,12 +979,23 @@
                             const key = `${st}_${g}_${fh}_${fs}`;
                             const variation = varMap[key];
 
+                            // Build tooltip content
+                            const tooltip = `
+                                <div class="cell-tooltip">
+                                    <div><strong>Skin Tone:</strong> ${ST_LABELS[st]}</div>
+                                    <div><strong>Glasses:</strong> ${glassesText}</div>
+                                    <div><strong>Facial Hair:</strong> ${FH_LABELS[fh]}</div>
+                                    <div><strong>Face Shape:</strong> ${FS_LABELS[fs]}</div>
+                                </div>
+                            `;
+
                             if (variation) {
                                 // Add cache-busting timestamp to ensure updated images are shown
                                 const imgSrc = `/targets/${variation.path}?t=${Date.now()}`;
                                 html += `
                                     <div class="matrix-cell has-image" data-key="${key}">
                                         <img src="${imgSrc}" alt="">
+                                        ${tooltip}
                                         <div class="cell-overlay">
                                             <button class="btn-replace" onclick="openVariationModal(${st},${g},${fh},${fs})">Replace</button>
                                             <button class="btn-remove" onclick="removeVariation(${st},${g},${fh},${fs})">Remove</button>
@@ -961,6 +1007,7 @@
                                     <div class="matrix-cell" data-key="${key}"
                                          onclick="openVariationModal(${st},${g},${fh},${fs})">
                                         <span class="add-icon">+</span>
+                                        ${tooltip}
                                     </div>
                                 `;
                             }

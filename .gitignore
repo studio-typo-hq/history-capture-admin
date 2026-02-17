@@ -46,3 +46,6 @@ saved_model/
 # Temporary files
 *.tmp
 *.temp
+
+# Testing folder (multi-face analysis scripts and results)
+testing/
