@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "updated": "2026-02-02T12:43:41.326482",
+  "updated": "2026-02-17T13:40:02.590668",
   "attributes": {
     "skin_tone": {
       "metric": "ita_angle",
@@ -11,40 +11,22 @@
       "unit": "degrees",
       "buckets": [
         {
-          "label": "Darkdss",
+          "label": "Dark",
           "min": -90,
-          "max": -30,
-          "color": "#4a3728"
+          "max": -10,
+          "color": "#6b4423"
         },
         {
-          "label": "Brown",
-          "min": -30,
-          "max": 10,
-          "color": "#8b6547"
-        },
-        {
-          "label": "Tan",
-          "min": 10,
-          "max": 28,
-          "color": "#b8956d"
-        },
-        {
-          "label": "Intermediate",
-          "min": 28,
-          "max": 41,
-          "color": "#d0b896"
+          "label": "Medium",
+          "min": -10,
+          "max": 25,
+          "color": "#c49a6c"
         },
         {
           "label": "Light",
-          "min": 41,
-          "max": 55,
-          "color": "#e8d4c4"
-        },
-        {
-          "label": "Very Light",
-          "min": 55,
+          "min": 25,
           "max": 60,
-          "color": "#f6ede4"
+          "color": "#f0dcc8"
         }
       ]
     },
@@ -77,28 +59,13 @@
       "unit": "%",
       "buckets": [
         {
-          "label": "Clean",
+          "label": "No",
           "min": 0,
-          "max": 5
+          "max": 20
         },
         {
-          "label": "Stubble",
-          "min": 5,
-          "max": 15
-        },
-        {
-          "label": "Short",
-          "min": 15,
-          "max": 30
-        },
-        {
-          "label": "Medium",
-          "min": 30,
-          "max": 50
-        },
-        {
-          "label": "Full",
-          "min": 50,
+          "label": "Yes",
+          "min": 20,
           "max": 100
         }
       ]
@@ -114,21 +81,11 @@
         {
           "label": "Round",
           "min": 0.8,
-          "max": 1.35
-        },
-        {
-          "label": "Square",
-          "min": 1.35,
-          "max": 1.45
+          "max": 1.16
         },
         {
           "label": "Oval",
-          "min": 1.45,
-          "max": 1.7
-        },
-        {
-          "label": "Oblong",
-          "min": 1.7,
+          "min": 1.16,
           "max": 2
         }
       ]

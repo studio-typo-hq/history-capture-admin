@@ -1,6 +1,6 @@
 {
   "version": "3.0",
-  "updated": "2026-02-02T12:25:00.458566",
+  "updated": "2026-02-11T14:52:39.162810",
   "targets": [
     {
       "id": "abcb5b95",
@@ -15,7 +15,272 @@
       "name": "Radio Operator",
       "folder": "6",
       "default_image": "default.png",
-      "variations": {},
+      "variations": {
+        "st0_g0_fh0_fs0": {
+          "id": "65e2f86d",
+          "filename": "var_st0_g0_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:07:10.349356"
+        },
+        "st1_g0_fh0_fs0": {
+          "id": "71b4683d",
+          "filename": "var_st1_g0_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:07:21.501012"
+        },
+        "st2_g0_fh0_fs0": {
+          "id": "49a86020",
+          "filename": "var_st2_g0_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:07:30.629610"
+        },
+        "st0_g0_fh0_fs1": {
+          "id": "3bc45fdb",
+          "filename": "var_st0_g0_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T14:51:54.513460"
+        },
+        "st1_g0_fh0_fs1": {
+          "id": "66cc298f",
+          "filename": "var_st1_g0_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T14:52:16.784873"
+        },
+        "st2_g0_fh0_fs1": {
+          "id": "d077581e",
+          "filename": "var_st2_g0_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 0,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T14:52:39.162810"
+        },
+        "st0_g0_fh1_fs0": {
+          "id": "e44e004e",
+          "filename": "var_st0_g0_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:08:27.709026"
+        },
+        "st1_g0_fh1_fs0": {
+          "id": "42e2cf54",
+          "filename": "var_st1_g0_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:08:36.440797"
+        },
+        "st2_g0_fh1_fs0": {
+          "id": "1de7a0a4",
+          "filename": "var_st2_g0_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:08:50.406382"
+        },
+        "st0_g0_fh1_fs1": {
+          "id": "f999c85d",
+          "filename": "var_st0_g0_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:09:03.686111"
+        },
+        "st1_g0_fh1_fs1": {
+          "id": "2ab48919",
+          "filename": "var_st1_g0_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:09:18.556788"
+        },
+        "st2_g0_fh1_fs1": {
+          "id": "567ca35a",
+          "filename": "var_st2_g0_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 0,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:09:30.269907"
+        },
+        "st0_g1_fh0_fs0": {
+          "id": "5358d2d8",
+          "filename": "var_st0_g1_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:10:13.727913"
+        },
+        "st1_g1_fh0_fs0": {
+          "id": "1148dd29",
+          "filename": "var_st1_g1_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:10:25.500917"
+        },
+        "st2_g1_fh0_fs0": {
+          "id": "5ff26692",
+          "filename": "var_st2_g1_fh0_fs0.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:10:35.830179"
+        },
+        "st0_g1_fh0_fs1": {
+          "id": "a255a2c1",
+          "filename": "var_st0_g1_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:10:51.277491"
+        },
+        "st1_g1_fh0_fs1": {
+          "id": "f5459c1a",
+          "filename": "var_st1_g1_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:11:02.021599"
+        },
+        "st2_g1_fh0_fs1": {
+          "id": "2877d795",
+          "filename": "var_st2_g1_fh0_fs1.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:11:17.564234"
+        },
+        "st0_g1_fh1_fs0": {
+          "id": "b1d06c14",
+          "filename": "var_st0_g1_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:11:35.092725"
+        },
+        "st1_g1_fh1_fs0": {
+          "id": "dbf9cb28",
+          "filename": "var_st1_g1_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:11:45.285523"
+        },
+        "st2_g1_fh1_fs0": {
+          "id": "cba36d37",
+          "filename": "var_st2_g1_fh1_fs0.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-02-11T12:11:55.741901"
+        },
+        "st0_g1_fh1_fs1": {
+          "id": "5862a69e",
+          "filename": "var_st0_g1_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 0,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:12:07.003701"
+        },
+        "st1_g1_fh1_fs1": {
+          "id": "f7729038",
+          "filename": "var_st1_g1_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:12:19.630593"
+        },
+        "st2_g1_fh1_fs1": {
+          "id": "25b93a33",
+          "filename": "var_st2_g1_fh1_fs1.jpg",
+          "key": {
+            "skin_tone": 2,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-02-11T12:12:34.612095"
+        }
+      },
       "created_date": "2026-01-30T20:27:33.006570"
     }
   ]

@@ -133,6 +133,15 @@ async def admin_config():
     return {"error": "Config page not found"}
 
 
+@app.get("/bulk")
+async def bulk_analysis():
+    """Serve the bulk analysis page."""
+    bulk_path = static_dir / "bulk.html"
+    if bulk_path.exists():
+        return FileResponse(str(bulk_path))
+    return {"error": "Bulk analysis page not found"}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

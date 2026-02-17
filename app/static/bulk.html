@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk Face Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        /* Header */
+        .header {
+            height: 40px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e0e0e0;
+            background: #fff;
+        }
+
+        .header h1 {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .header-nav {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .header a {
+            color: #888;
+            text-decoration: none;
+            font-size: 0.75rem;
+        }
+
+        .header a:hover {
+            color: #555;
+        }
+
+        /* Content */
+        .content {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Upload Panel */
+        .upload-panel {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .drop-zone {
+            border: 2px dashed #ccc;
+            border-radius: 6px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafafa;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: #999;
+            background: #f0f0f0;
+        }
+
+        .drop-zone input[type="file"] {
+            display: none;
+        }
+
+        .drop-icon {
+            font-size: 2rem;
+            color: #bbb;
+            margin-bottom: 8px;
+            line-height: 1;
+        }
+
+        .drop-zone p {
+            color: #888;
+            font-size: 0.85rem;
+        }
+
+        .drop-hint {
+            font-size: 0.72rem !important;
+            color: #aaa !important;
+            margin-top: 5px;
+        }
+
+        .upload-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .file-count {
+            font-size: 0.8rem;
+            color: #666;
+            flex: 1;
+        }
+
+        .upload-controls select {
+            padding: 7px 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            color: #333;
+            background: #fff;
+        }
+
+        .btn {
+            padding: 8px 18px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fff;
+            color: #333;
+        }
+
+        .btn:hover {
+            background: #f5f5f5;
+        }
+
+        .btn-primary {
+            background: #333;
+            color: #fff;
+            border-color: #333;
+        }
+
+        .btn-primary:hover {
+            background: #555;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Progress */
+        .progress-panel {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+        }
+
+        .progress-text {
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #333;
+            border-radius: 2px;
+            width: 30%;
+        }
+
+        .progress-fill.indeterminate {
+            animation: indeterminate 1.5s infinite ease-in-out;
+        }
+
+        @keyframes indeterminate {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+
+        /* Summary */
+        .summary-panel {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 12px 20px;
+            margin-bottom: 15px;
+            font-size: 0.8rem;
+            color: #666;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .summary-panel .divider {
+            color: #ddd;
+        }
+
+        /* Table */
+        .table-container {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: calc(100vh - 280px);
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+        }
+
+        .results-table thead {
+            position: sticky;
+            top: 0;
+            background: #f8f8f8;
+            z-index: 10;
+        }
+
+        .results-table th {
+            padding: 9px 10px;
+            text-align: left;
+            font-weight: 500;
+            color: #666;
+            border-bottom: 1px solid #e0e0e0;
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        .results-table th.sortable {
+            cursor: pointer;
+        }
+
+        .results-table th.sortable:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .sort-arrow {
+            display: inline-block;
+            margin-left: 3px;
+            font-size: 0.6rem;
+            color: #aaa;
+        }
+
+        .results-table th.sorted-asc .sort-arrow::after {
+            content: "\25B2";
+            color: #333;
+        }
+
+        .results-table th.sorted-desc .sort-arrow::after {
+            content: "\25BC";
+            color: #333;
+        }
+
+        .results-table td {
+            padding: 6px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            vertical-align: middle;
+        }
+
+        .results-table tbody tr:hover {
+            background: #fafafa;
+        }
+
+        .thumb-cell img {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            object-fit: cover;
+            background: #eee;
+            display: block;
+        }
+
+        .target-cell img {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            object-fit: cover;
+            background: #eee;
+            display: block;
+        }
+
+        .error-row {
+            background: #fff8f8;
+        }
+
+        .error-row td {
+            color: #b44;
+        }
+
+        .skin-swatch {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid #ddd;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        .bucket-label {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-size: 0.65rem;
+            font-weight: 500;
+            background: #e8e8e8;
+            color: #333;
+        }
+
+        .bucket-label.skin-bucket {
+            color: #fff;
+            text-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+
+        .badge-exact {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-near {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .badge-good {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+
+        .badge-fallback {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            padding: 10px 20px;
+            background: #333;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.error {
+            background: #c44;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>Bulk Face Analysis</h1>
+        <div class="header-nav">
+            <a href="/">Back to App</a>
+            <a href="/admin">Admin</a>
+        </div>
+    </header>
+
+    <div class="content">
+        <!-- Upload Panel -->
+        <div class="upload-panel">
+            <div class="drop-zone" id="drop-zone">
+                <input type="file" id="file-input" multiple accept="image/*">
+                <p class="drop-icon">+</p>
+                <p>Drop images here or click to browse</p>
+                <p class="drop-hint">Supports JPG, PNG. Select multiple files.</p>
+            </div>
+            <div class="upload-controls">
+                <span class="file-count" id="file-count">No images selected</span>
+                <select id="target-select">
+                    <option value="">All Targets (auto-match)</option>
+                </select>
+                <button class="btn btn-primary" id="analyze-btn" disabled onclick="analyzeAll()">Analyze All</button>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-panel" id="progress-panel" style="display: none;">
+            <div class="progress-text" id="progress-text">Analyzing...</div>
+            <div class="progress-bar">
+                <div class="progress-fill indeterminate" id="progress-fill"></div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary-panel" id="summary-panel" style="display: none;">
+            <span><strong id="total-count">0</strong> analyzed</span>
+            <span class="divider">|</span>
+            <span><strong id="success-count">0</strong> faces found</span>
+            <span class="divider">|</span>
+            <span><strong id="fail-count">0</strong> failed</span>
+            <span class="divider">|</span>
+            <span id="time-taken">0s</span>
+        </div>
+
+        <!-- Results Table -->
+        <div class="table-container" id="table-container" style="display: none;">
+            <table class="results-table" id="results-table">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="index">#<span class="sort-arrow"></span></th>
+                        <th>Face</th>
+                        <th class="sortable" data-sort="filename">Filename<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="skin_tone_category">Skin Tone<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="ita_angle">ITA<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="bucket_skin_tone">Skin Bucket<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="glasses_confidence">Glasses Conf.<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="bucket_glasses">Glasses Bucket<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="beard_style">Hair Style<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="beard_coverage">Hair Coverage<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="bucket_facial_hair">Hair Bucket<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="face_shape">Shape<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="face_ratio">Ratio<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="bucket_face_shape">Shape Bucket<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="target_name">Target<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="match_type">Match<span class="sort-arrow"></span></th>
+                        <th>Target Img</th>
+                    </tr>
+                </thead>
+                <tbody id="results-body">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let selectedFiles = [];
+        let analysisResults = [];
+        let sortColumn = null;
+        let sortDirection = 'asc';
+        let attributeConfig = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTargets();
+            loadAttributeConfig();
+            setupDropZone();
+            setupSorting();
+        });
+
+        async function loadAttributeConfig() {
+            try {
+                const res = await fetch('/config/attributes');
+                attributeConfig = await res.json();
+            } catch (e) {
+                console.error('Failed to load attribute config:', e);
+            }
+        }
+
+        async function loadTargets() {
+            try {
+                const res = await fetch('/targets');
+                const data = await res.json();
+                const select = document.getElementById('target-select');
+                data.targets.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = t.name;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Failed to load targets:', e);
+            }
+        }
+
+        function setupDropZone() {
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('file-input');
+
+            dropZone.addEventListener('click', () => fileInput.click());
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files);
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+            });
+        }
+
+        function handleFiles(fileList) {
+            selectedFiles = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+            const countEl = document.getElementById('file-count');
+            const analyzeBtn = document.getElementById('analyze-btn');
+
+            if (selectedFiles.length === 0) {
+                countEl.textContent = 'No valid images selected';
+                analyzeBtn.disabled = true;
+                return;
+            }
+
+            countEl.textContent = selectedFiles.length + ' image' + (selectedFiles.length > 1 ? 's' : '') + ' selected';
+            analyzeBtn.disabled = false;
+        }
+
+        async function analyzeAll() {
+            if (selectedFiles.length === 0) return;
+
+            const analyzeBtn = document.getElementById('analyze-btn');
+            const progressPanel = document.getElementById('progress-panel');
+            const progressText = document.getElementById('progress-text');
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = 'Analyzing...';
+            progressPanel.style.display = 'block';
+            progressText.textContent = 'Analyzing ' + selectedFiles.length + ' images...';
+
+            document.getElementById('summary-panel').style.display = 'none';
+            document.getElementById('table-container').style.display = 'none';
+
+            const formData = new FormData();
+            selectedFiles.forEach(f => formData.append('images', f));
+
+            const targetId = document.getElementById('target-select').value;
+            if (targetId) {
+                formData.append('target_id', targetId);
+            }
+
+            try {
+                const res = await fetch('/analyze-bulk', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || 'Analysis failed');
+                }
+
+                const data = await res.json();
+                analysisResults = data.results;
+
+                // Add original index for sorting
+                analysisResults.forEach((r, i) => r._index = i + 1);
+
+                document.getElementById('total-count').textContent = data.total;
+                document.getElementById('success-count').textContent = data.analyzed;
+                document.getElementById('fail-count').textContent = data.failed;
+                document.getElementById('time-taken').textContent = (data.processing_time_ms / 1000).toFixed(1) + 's';
+                document.getElementById('summary-panel').style.display = 'flex';
+
+                sortColumn = null;
+                sortDirection = 'asc';
+                document.querySelectorAll('th.sortable').forEach(h => {
+                    h.classList.remove('sorted-asc', 'sorted-desc');
+                });
+
+                renderTable();
+                document.getElementById('table-container').style.display = 'block';
+
+            } catch (e) {
+                showToast(e.message || 'Bulk analysis failed', 'error');
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = 'Analyze All';
+                progressPanel.style.display = 'none';
+            }
+        }
+
+        function getSkinBucketColor(label) {
+            if (!attributeConfig || !attributeConfig.attributes || !attributeConfig.attributes.skin_tone) return null;
+            var buckets = attributeConfig.attributes.skin_tone.buckets;
+            for (var i = 0; i < buckets.length; i++) {
+                if (buckets[i].label === label && buckets[i].color) return buckets[i].color;
+            }
+            return null;
+        }
+
+        function bucketHtml(label, color) {
+            if (!label) return '-';
+            if (color) {
+                return '<span class="bucket-label skin-bucket" style="background:' + color + '">' + esc(label) + '</span>';
+            }
+            return '<span class="bucket-label">' + esc(label) + '</span>';
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('results-body');
+            tbody.innerHTML = '';
+
+            analysisResults.forEach((r) => {
+                const tr = document.createElement('tr');
+
+                if (!r.face_detected) {
+                    tr.className = 'error-row';
+                    tr.innerHTML =
+                        '<td>' + r._index + '</td>' +
+                        '<td class="thumb-cell">' + (r.thumbnail ? '<img src="data:image/jpeg;base64,' + r.thumbnail + '">' : '-') + '</td>' +
+                        '<td>' + esc(r.filename) + '</td>' +
+                        '<td colspan="14" style="color:#b44; font-style:italic;">' + esc(r.error || 'No face detected') + '</td>';
+                } else {
+                    var st = r.skin_tone;
+                    var gl = r.glasses;
+                    var bd = r.beard;
+                    var fs = r.face_shape;
+
+                    var skinColor = getSkinBucketColor(r.bucket_skin_tone);
+
+                    tr.innerHTML =
+                        '<td>' + r._index + '</td>' +
+                        '<td class="thumb-cell">' + (r.thumbnail ? '<img src="data:image/jpeg;base64,' + r.thumbnail + '">' : '-') + '</td>' +
+                        '<td title="' + esc(r.filename) + '">' + esc(truncate(r.filename, 22)) + '</td>' +
+                        '<td>' + (st ? '<span class="skin-swatch" style="background:' + st.hex_color + '"></span>' + st.category : '-') + '</td>' +
+                        '<td>' + (st ? st.ita_angle : '-') + '</td>' +
+                        '<td>' + bucketHtml(r.bucket_skin_tone, skinColor) + '</td>' +
+                        '<td>' + (gl ? (gl.confidence * 100).toFixed(1) + '%' : '-') + '</td>' +
+                        '<td>' + bucketHtml(r.bucket_glasses) + '</td>' +
+                        '<td>' + (bd ? bd.style : '-') + '</td>' +
+                        '<td>' + (bd ? bd.coverage + '%' : '-') + '</td>' +
+                        '<td>' + bucketHtml(r.bucket_facial_hair) + '</td>' +
+                        '<td>' + (fs ? fs.shape : '-') + '</td>' +
+                        '<td>' + (fs ? fs.ratio : '-') + '</td>' +
+                        '<td>' + bucketHtml(r.bucket_face_shape) + '</td>' +
+                        '<td>' + (r.match_target_name ? esc(r.match_target_name) : '-') + '</td>' +
+                        '<td>' + matchBadge(r.match_type, r.match_is_exact) + '</td>' +
+                        '<td class="target-cell">' + (r.target_image_path ? '<img src="/targets/' + r.target_image_path + '" onerror="this.style.display=\'none\'">' : '-') + '</td>';
+                }
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function matchBadge(matchType, isExact) {
+            if (!matchType) return '-';
+            var cls = 'badge ';
+            if (matchType === 'exact') cls += 'badge-exact';
+            else if (matchType === 'near_exact') cls += 'badge-near';
+            else if (matchType === 'good') cls += 'badge-good';
+            else cls += 'badge-fallback';
+            return '<span class="' + cls + '">' + matchType.replace('_', ' ') + '</span>';
+        }
+
+        // Sorting
+        function setupSorting() {
+            document.querySelectorAll('th.sortable').forEach(th => {
+                th.addEventListener('click', () => {
+                    var key = th.dataset.sort;
+
+                    if (sortColumn === key) {
+                        sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        sortColumn = key;
+                        sortDirection = 'asc';
+                    }
+
+                    document.querySelectorAll('th.sortable').forEach(h => {
+                        h.classList.remove('sorted-asc', 'sorted-desc');
+                    });
+                    th.classList.add(sortDirection === 'asc' ? 'sorted-asc' : 'sorted-desc');
+
+                    sortResults();
+                    renderTable();
+                });
+            });
+        }
+
+        function sortResults() {
+            if (!sortColumn) return;
+
+            analysisResults.sort((a, b) => {
+                var valA = getSortValue(a, sortColumn);
+                var valB = getSortValue(b, sortColumn);
+
+                // Nulls to bottom
+                if (valA === null && valB === null) return 0;
+                if (valA === null) return 1;
+                if (valB === null) return -1;
+
+                var cmp;
+                if (typeof valA === 'number' && typeof valB === 'number') {
+                    cmp = valA - valB;
+                } else if (typeof valA === 'boolean') {
+                    cmp = (valA === valB) ? 0 : (valA ? -1 : 1);
+                } else {
+                    cmp = String(valA).localeCompare(String(valB));
+                }
+
+                return sortDirection === 'asc' ? cmp : -cmp;
+            });
+        }
+
+        function getSortValue(item, key) {
+            if (!item.face_detected && key !== 'index' && key !== 'filename') return null;
+
+            switch (key) {
+                case 'index': return item._index;
+                case 'filename': return item.filename;
+                case 'skin_tone_category': return item.skin_tone ? item.skin_tone.category : null;
+                case 'ita_angle': return item.skin_tone ? item.skin_tone.ita_angle : null;
+                case 'bucket_skin_tone': return item.bucket_skin_tone || null;
+                case 'glasses_confidence': return item.glasses ? item.glasses.confidence : null;
+                case 'bucket_glasses': return item.bucket_glasses || null;
+                case 'beard_style': return item.beard ? item.beard.style : null;
+                case 'beard_coverage': return item.beard ? item.beard.coverage : null;
+                case 'bucket_facial_hair': return item.bucket_facial_hair || null;
+                case 'face_shape': return item.face_shape ? item.face_shape.shape : null;
+                case 'face_ratio': return item.face_shape ? item.face_shape.ratio : null;
+                case 'bucket_face_shape': return item.bucket_face_shape || null;
+                case 'target_name': return item.match_target_name;
+                case 'match_type': return item.match_type;
+                default: return null;
+            }
+        }
+
+        // Utilities
+        function esc(str) {
+            if (!str) return '';
+            var d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+
+        function truncate(str, len) {
+            if (!str || str.length <= len) return str;
+            return str.substring(0, len) + '...';
+        }
+
+        function showToast(msg, type) {
+            var toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'toast show' + (type === 'error' ? ' error' : '');
+            setTimeout(() => { toast.className = 'toast'; }, 3000);
+        }
+    </script>
+</body>
+</html>

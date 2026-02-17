@@ -186,6 +186,42 @@ class PipelineResponse(BaseModel):
     processing_time_ms: float = 0
 
 
+# ============ Bulk Analysis Schemas ============
+
+class BulkAnalysisItem(BaseModel):
+    """Result for a single image in bulk analysis."""
+    filename: str
+    face_detected: bool
+    error: Optional[str] = None
+    glasses: Optional[GlassesInfo] = None
+    skin_tone: Optional[SkinToneInfo] = None
+    beard: Optional[FacialHairInfo] = None
+    face_shape: Optional[FaceShapeInfo] = None
+    # Configured bucket labels (from attribute configurator)
+    bucket_skin_tone: Optional[str] = None
+    bucket_glasses: Optional[str] = None
+    bucket_facial_hair: Optional[str] = None
+    bucket_face_shape: Optional[str] = None
+    match_target_id: Optional[str] = None
+    match_target_name: Optional[str] = None
+    match_target_path: Optional[str] = None
+    match_is_exact: Optional[bool] = None
+    match_distance: Optional[float] = None
+    match_confidence: Optional[float] = None
+    match_type: Optional[str] = None
+    thumbnail: Optional[str] = None
+    target_image_path: Optional[str] = None
+
+
+class BulkAnalysisResponse(BaseModel):
+    """Response for bulk analysis."""
+    total: int
+    analyzed: int
+    failed: int
+    results: List[BulkAnalysisItem]
+    processing_time_ms: float
+
+
 # ============ Health/Status Schemas ============
 
 class HealthResponse(BaseModel):

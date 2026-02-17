@@ -14,7 +14,7 @@ import shutil
 import zipfile
 import io
 import os
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 
 from fastapi import APIRouter, File, UploadFile, Form, HTTPException, Query, Body
@@ -24,7 +24,8 @@ from .schemas import (
     AnalysisResponse, SwapResponse, PipelineResponse, HealthResponse, StatsResponse,
     GlassesInfo, SkinToneInfo, FacialHairInfo, FaceShapeInfo,
     TargetSchema, TargetDetailSchema, TargetListResponse, VariationSchema,
-    TargetCreateRequest, TargetUpdateRequest, MatchResponse
+    TargetCreateRequest, TargetUpdateRequest, MatchResponse,
+    BulkAnalysisItem, BulkAnalysisResponse
 )
 from ..core.unified_pipeline import get_pipeline
 from ..core.model_manager import get_model_manager
@@ -102,6 +103,167 @@ async def analyze_face(
         )
 
     return response
+
+
+def _create_thumbnail_base64(image_bytes: bytes, max_size: int = 80) -> str:
+    """Create a small base64-encoded JPEG thumbnail from image bytes."""
+    import cv2
+    import numpy as np
+
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if img is None:
+        return ""
+
+    h, w = img.shape[:2]
+    scale = max_size / max(h, w)
+    if scale < 1:
+        new_w, new_h = int(w * scale), int(h * scale)
+        img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+    _, buffer = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 70])
+    return base64.b64encode(buffer.tobytes()).decode('utf-8')
+
+
+@router.post("/analyze-bulk", response_model=BulkAnalysisResponse)
+async def analyze_bulk(
+    images: List[UploadFile] = File(..., description="Multiple face images to analyze"),
+    target_id: Optional[str] = Form(None, description="Specific target to match within (optional)")
+):
+    """Analyze multiple face images and find matching targets for each."""
+    start_time = time.time()
+
+    pipeline = get_pipeline()
+    matcher = get_matcher()
+
+    from ..config_manager import get_config_manager
+    config_mgr = get_config_manager()
+
+    fh_map = {"clean": 0, "stubble": 1, "mustache": 2, "goatee": 3, "full": 4}
+    fs_map = {"oval": 0, "round": 1, "square": 2, "oblong": 3, "heart": 4}
+
+    results = []
+    analyzed_count = 0
+    failed_count = 0
+
+    for image in images:
+        image_bytes = await image.read()
+        thumbnail_b64 = _create_thumbnail_base64(image_bytes)
+
+        result = pipeline.analyze_from_bytes(image_bytes)
+
+        if not result.face_detected:
+            failed_count += 1
+            results.append(BulkAnalysisItem(
+                filename=image.filename or "unknown",
+                face_detected=False,
+                error=result.error_message or "No face detected",
+                thumbnail=thumbnail_b64,
+            ))
+            continue
+
+        analyzed_count += 1
+
+        # Build feature info (same pattern as /analyze)
+        glasses_info = None
+        if result.glasses_result:
+            glasses_info = GlassesInfo(
+                detected=result.glasses_result.glasses_detected,
+                detected_id=1 if result.glasses_result.glasses_detected else 0,
+                confidence=result.glasses_result.confidence
+            )
+
+        skin_tone_info = None
+        if result.skin_tone_result:
+            skin_tone_info = SkinToneInfo(
+                category_index=result.skin_tone_result.ita_category_index if hasattr(result.skin_tone_result, 'ita_category_index') else 0,
+                monk_scale=result.skin_tone_result.monk_scale,
+                ita_angle=round(result.skin_tone_result.ita_angle, 2),
+                category=result.skin_tone_result.ita_category,
+                hex_color=result.skin_tone_result.dominant_color_hex
+            )
+
+        beard_info = None
+        if result.beard_result:
+            style = result.beard_result.style
+            beard_info = FacialHairInfo(
+                style=style,
+                style_id=fh_map.get(style, 0),
+                coverage=round(result.beard_result.coverage_percentage, 1),
+                detected=result.beard_result.beard_detected
+            )
+
+        face_shape_info = None
+        if result.face_shape_result:
+            shape = result.face_shape_result.face_shape
+            face_shape_info = FaceShapeInfo(
+                shape=shape,
+                shape_id=fs_map.get(shape, 0),
+                ratio=round(result.face_shape_result.length_to_width_ratio, 2)
+            )
+
+        # Compute configured bucket labels
+        bucket_st = bucket_gl = bucket_fh = bucket_fs = None
+        if skin_tone_info:
+            idx = config_mgr.ita_to_bucket_index(skin_tone_info.ita_angle)
+            bucket_st = config_mgr.get_skin_tone_label(idx)
+        if glasses_info:
+            idx = config_mgr.glasses_confidence_to_bucket_index(glasses_info.confidence)
+            bucket_gl = config_mgr.get_glasses_label(idx)
+        if beard_info:
+            idx = config_mgr.coverage_to_bucket_index(beard_info.coverage)
+            bucket_fh = config_mgr.get_facial_hair_label(idx)
+        if face_shape_info:
+            idx = config_mgr.ratio_to_bucket_index(face_shape_info.ratio)
+            bucket_fs = config_mgr.get_face_shape_label(idx)
+
+        # Build variation key for matching
+        key = VariationKey(
+            skin_tone=result.attributes.skin_tone_monk,
+            glasses=1 if result.attributes.glasses else 0,
+            facial_hair=fh_map.get(result.attributes.facial_hair_style, 0),
+            face_shape=fs_map.get(result.attributes.face_shape, 0)
+        )
+
+        # Find matching target
+        if target_id:
+            match_result = matcher.find_best_in_target(target_id, key)
+        else:
+            match_result = matcher.find_best_across_targets(key)
+
+        target_image_path = match_result.path if match_result.target else None
+
+        results.append(BulkAnalysisItem(
+            filename=image.filename or "unknown",
+            face_detected=True,
+            glasses=glasses_info,
+            skin_tone=skin_tone_info,
+            beard=beard_info,
+            face_shape=face_shape_info,
+            bucket_skin_tone=bucket_st,
+            bucket_glasses=bucket_gl,
+            bucket_facial_hair=bucket_fh,
+            bucket_face_shape=bucket_fs,
+            match_target_id=match_result.target.id if match_result.target else None,
+            match_target_name=match_result.target.name if match_result.target else None,
+            match_target_path=match_result.path,
+            match_is_exact=match_result.is_exact_match,
+            match_distance=round(match_result.distance, 3),
+            match_confidence=round(match_result.confidence, 3),
+            match_type=match_result.match_type,
+            thumbnail=thumbnail_b64,
+            target_image_path=target_image_path,
+        ))
+
+    processing_time = (time.time() - start_time) * 1000
+
+    return BulkAnalysisResponse(
+        total=len(images),
+        analyzed=analyzed_count,
+        failed=failed_count,
+        results=results,
+        processing_time_ms=round(processing_time, 1)
+    )
 
 
 # ============ Target Management Endpoints ============
