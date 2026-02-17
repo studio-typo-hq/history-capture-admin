@@ -157,11 +157,11 @@ THUMBNAIL_SIZE = (64, 64)
 # Server Settings
 # =============================================================================
 
-DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
+DEBUG = os.environ.get("DEBUG", "true").lower() == "true"
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 
-# Show debug/analysis info in UI (enabled by default, set SHOW_DEBUG=false to disable)
+# Show debug/analysis info in UI (set SHOW_DEBUG=true to enable)
 SHOW_DEBUG_INFO = os.environ.get("SHOW_DEBUG", "true").lower() == "true"
 
 # =============================================================================

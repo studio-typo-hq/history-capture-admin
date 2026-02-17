@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "updated": "2026-02-03T12:00:00.000000",
+  "updated": "2026-02-17T13:40:02.590668",
   "attributes": {
     "skin_tone": {
       "metric": "ita_angle",
@@ -19,12 +19,12 @@
         {
           "label": "Medium",
           "min": -10,
-          "max": 35,
+          "max": 25,
           "color": "#c49a6c"
         },
         {
           "label": "Light",
-          "min": 35,
+          "min": 25,
           "max": 60,
           "color": "#f0dcc8"
         }
@@ -81,11 +81,11 @@
         {
           "label": "Round",
           "min": 0.8,
-          "max": 1.4
+          "max": 1.16
         },
         {
           "label": "Oval",
-          "min": 1.4,
+          "min": 1.16,
           "max": 2
         }
       ]
