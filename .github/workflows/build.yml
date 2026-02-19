@@ -39,15 +39,18 @@ jobs:
           pip install pyinstaller
 
       - name: Download hyperswap model
+        shell: bash
         run: |
           mkdir -p models
           curl -L -o models/hyperswap_1c_256.onnx "https://huggingface.co/facefusion/models-3.3.0/resolve/main/hyperswap_1c_256.onnx"
 
       - name: Download glasses detector model
+        shell: bash
         run: |
           curl -L -o models/glasses_detector.tflite "https://storage.googleapis.com/mediapipe-models/image_classifier/glasses_classifier/float32/1/glasses_classifier.tflite" || echo "Glasses model download failed, will use fallback"
 
       - name: Download MediaPipe face landmarker model
+        shell: bash
         run: |
           mkdir -p models
           curl -L -o models/face_landmarker.task "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
