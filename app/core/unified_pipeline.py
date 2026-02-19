@@ -197,13 +197,16 @@ class UnifiedPipeline:
         # Skin tone
         skin_tone_result = self.skin_tone_classifier.detect(image, landmarks)
 
-        # Beard detection
-        beard_result = self.beard_detector.detect(image, landmarks, iris_diameter_px)
-
-        # Glasses detection (needs cropped face in RGB)
-        # First get a face crop for the CelebA model
+        # Glasses + Beard detection from single CelebA inference
         face_crop_rgb = self._get_face_crop(image, landmarks, width, height)
-        glasses_result = self.glasses_detector.detect(face_crop_rgb)
+        celeba_scores = self.glasses_detector.get_all_scores(face_crop_rgb)
+
+        if celeba_scores is not None:
+            glasses_result = self.glasses_detector.result_from_scores(celeba_scores)
+            beard_result = self.beard_detector.detect_from_celeba(celeba_scores)
+        else:
+            glasses_result = self.glasses_detector.detect(face_crop_rgb)
+            beard_result = self.beard_detector.detect(image, landmarks, iris_diameter_px)
 
         # Step 3: Build unified attributes
         # Convert numpy types to native Python types for JSON serialization

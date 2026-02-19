@@ -1,20 +1,29 @@
 """
-Face Swap Module - Core face swapping functionality using InsightFace.
+Face Swap Module - Core face swapping functionality using HyperSwap.
 
 Takes a source face image and a target image, swaps the face from source
-onto all detected faces in the target.
+onto all detected faces in the target using hyperswap_1c_256 ONNX model.
 """
 
 import cv2
 import numpy as np
 import logging
 from dataclasses import dataclass
-from typing import Optional
-from pathlib import Path
+from typing import Optional, Tuple
 
 from ..core.model_manager import get_model_manager
 
 logger = logging.getLogger(__name__)
+
+ARCFACE_128_TEMPLATE = np.array([
+    [0.36167656, 0.40387734],
+    [0.63696719, 0.40235469],
+    [0.50019687, 0.56044219],
+    [0.38710391, 0.72160547],
+    [0.61507734, 0.72034453],
+], dtype=np.float32)
+
+CROP_SIZE = (256, 256)
 
 
 def get_face_area(face) -> float:
@@ -23,6 +32,119 @@ def get_face_area(face) -> float:
     width = bbox[2] - bbox[0]
     height = bbox[3] - bbox[1]
     return width * height
+
+
+def warp_face(image: np.ndarray, landmarks_5: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Warp and align face using 5-point landmarks and arcface_128 template."""
+    template_scaled = ARCFACE_128_TEMPLATE * np.array(CROP_SIZE, dtype=np.float32)
+    affine_matrix = cv2.estimateAffinePartial2D(
+        landmarks_5.astype(np.float32),
+        template_scaled,
+        method=cv2.RANSAC,
+        ransacReprojThreshold=100
+    )[0]
+    crop = cv2.warpAffine(
+        image, affine_matrix, CROP_SIZE,
+        borderMode=cv2.BORDER_REPLICATE,
+        flags=cv2.INTER_AREA
+    )
+    return crop, affine_matrix
+
+
+def prepare_crop_frame(crop_frame: np.ndarray) -> np.ndarray:
+    """Preprocess cropped face for ONNX model input: BGR->RGB, normalize to [-1,1], CHW."""
+    crop_frame = crop_frame[:, :, ::-1] / 255.0
+    crop_frame = (crop_frame - 0.5) / 0.5
+    crop_frame = crop_frame.transpose(2, 0, 1)
+    crop_frame = np.expand_dims(crop_frame, axis=0).astype(np.float32)
+    return crop_frame
+
+
+def normalize_crop_frame(crop_frame: np.ndarray) -> np.ndarray:
+    """Postprocess ONNX model output: CHW->HWC, denormalize, RGB->BGR, scale to 0-255."""
+    crop_frame = crop_frame.transpose(1, 2, 0)
+    crop_frame = crop_frame * 0.5 + 0.5
+    crop_frame = crop_frame.clip(0, 1)
+    crop_frame = (crop_frame[:, :, ::-1] * 255).astype(np.uint8)
+    return crop_frame
+
+
+def create_face_mask() -> np.ndarray:
+    """Create a soft box mask for face blending."""
+    h, w = CROP_SIZE
+    mask = np.zeros((h, w), dtype=np.float32)
+    border = int(min(h, w) * 0.08)
+    mask[border:h - border, border:w - border] = 1.0
+    blur_size = int(min(h, w) * 0.2)
+    if blur_size % 2 == 0:
+        blur_size += 1
+    mask = cv2.GaussianBlur(mask, (blur_size, blur_size), 0)
+    return mask
+
+
+def paste_back(
+    target_image: np.ndarray,
+    crop_frame: np.ndarray,
+    crop_mask: np.ndarray,
+    affine_matrix: np.ndarray
+) -> np.ndarray:
+    """Paste the swapped face crop back onto the target image using inverse affine transform."""
+    temp_height, temp_width = target_image.shape[:2]
+    crop_height, crop_width = crop_frame.shape[:2]
+
+    inverse_matrix = cv2.invertAffineTransform(affine_matrix)
+
+    crop_points = np.array(
+        [[0, 0], [crop_width, 0], [crop_width, crop_height], [0, crop_height]],
+        dtype=np.float64
+    )
+    paste_points = cv2.transform(
+        crop_points.reshape(1, -1, 2), inverse_matrix
+    ).reshape(-1, 2)
+
+    paste_min = np.floor(paste_points.min(axis=0)).astype(int)
+    paste_max = np.ceil(paste_points.max(axis=0)).astype(int)
+
+    x1 = max(paste_min[0], 0)
+    y1 = max(paste_min[1], 0)
+    x2 = min(paste_max[0], temp_width)
+    y2 = min(paste_max[1], temp_height)
+
+    paste_width = x2 - x1
+    paste_height = y2 - y1
+
+    if paste_width <= 0 or paste_height <= 0:
+        return target_image
+
+    paste_matrix = inverse_matrix.copy()
+    paste_matrix[0, 2] -= x1
+    paste_matrix[1, 2] -= y1
+
+    inverse_mask = cv2.warpAffine(
+        crop_mask, paste_matrix, (paste_width, paste_height)
+    ).clip(0, 1)
+    inverse_mask = np.expand_dims(inverse_mask, axis=-1)
+
+    inverse_frame = cv2.warpAffine(
+        crop_frame, paste_matrix, (paste_width, paste_height),
+        borderMode=cv2.BORDER_REPLICATE
+    )
+
+    result = target_image.copy()
+    paste_region = result[y1:y2, x1:x2].astype(np.float32)
+    inverse_frame = inverse_frame.astype(np.float32)
+    blended = paste_region * (1 - inverse_mask) + inverse_frame * inverse_mask
+    result[y1:y2, x1:x2] = blended.astype(target_image.dtype)
+
+    return result
+
+
+def get_normed_embedding(face) -> np.ndarray:
+    """Get L2-normalized face embedding."""
+    if hasattr(face, 'normed_embedding') and face.normed_embedding is not None:
+        return face.normed_embedding
+    embedding = face.embedding
+    return embedding / np.linalg.norm(embedding)
 
 
 @dataclass
@@ -38,9 +160,9 @@ class SwapResult:
 
 class FaceSwapper:
     """
-    Face swapping using InsightFace models.
+    Face swapping using HyperSwap model.
 
-    Uses buffalo_l for face detection and inswapper_128 for face swapping.
+    Uses buffalo_l for face detection and hyperswap_1c_256 for face swapping.
     """
 
     _instance = None
@@ -61,6 +183,33 @@ class FaceSwapper:
         self._initialized = True
         logger.info("FaceSwapper initialized")
 
+    def _run_hyperswap(
+        self,
+        source_embedding: np.ndarray,
+        target_face,
+        target_image: np.ndarray,
+        mask: np.ndarray
+    ) -> np.ndarray:
+        """Run hyperswap on a single target face."""
+        session = self.model_manager.face_swapper
+
+        crop_frame, affine_matrix = warp_face(target_image, target_face.kps)
+        prepared_frame = prepare_crop_frame(crop_frame)
+
+        face_swapper_inputs = {}
+        for inp in session.get_inputs():
+            if inp.name == 'source':
+                face_swapper_inputs[inp.name] = source_embedding
+            elif inp.name == 'target':
+                face_swapper_inputs[inp.name] = prepared_frame
+
+        output = session.run(None, face_swapper_inputs)[0][0]
+
+        swapped_frame = normalize_crop_frame(output)
+        result = paste_back(target_image, swapped_frame, mask, affine_matrix)
+
+        return result
+
     def swap(
         self,
         source_image: np.ndarray,
@@ -76,7 +225,6 @@ class FaceSwapper:
         Returns:
             SwapResult with the swapped image
         """
-        # Ensure models are loaded
         if not self.model_manager.is_loaded:
             self.model_manager.load_models()
 
@@ -89,7 +237,6 @@ class FaceSwapper:
                 error_message="Models not loaded"
             )
 
-        # Detect faces in both images
         source_faces = face_analyzer.get(source_image)
         target_faces = face_analyzer.get(target_image)
 
@@ -112,18 +259,16 @@ class FaceSwapper:
                 target_faces_count=0
             )
 
-        # Sort source faces by area (largest first) to match MediaPipe behavior
         source_faces_sorted = sorted(source_faces, key=get_face_area, reverse=True)
-
-        # Use largest face from source
         source_face = source_faces_sorted[0]
 
-        # Swap face onto all detected faces in target
+        source_embedding = get_normed_embedding(source_face).reshape(1, -1).astype(np.float32)
+        mask = create_face_mask()
+
         result = target_image.copy()
         for target_face in target_faces:
-            result = face_swapper.get(result, target_face, source_face, paste_back=True)
+            result = self._run_hyperswap(source_embedding, target_face, result, mask)
 
-        # Encode result as PNG bytes
         success, buffer = cv2.imencode('.png', result)
         if not success:
             return SwapResult(
@@ -156,7 +301,6 @@ class FaceSwapper:
         Returns:
             SwapResult with the swapped image
         """
-        # Decode images
         source_arr = np.frombuffer(source_bytes, np.uint8)
         target_arr = np.frombuffer(target_bytes, np.uint8)
 

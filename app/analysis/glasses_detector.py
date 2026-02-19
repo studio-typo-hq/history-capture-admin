@@ -8,6 +8,7 @@ import os
 import logging
 from dataclasses import dataclass
 from typing import Optional
+import cv2
 import numpy as np
 
 from ..config import CELEBA_MODEL_PATH, CELEBA_MODEL_INPUT_SIZE, EYEGLASSES_THRESHOLD, CELEBA_MODEL_DIR
@@ -57,6 +58,7 @@ class GlassesDetector:
         self._model = None
         self._model_loaded = False
         self._use_tfsm = False
+        self._clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
 
         GlassesDetector._initialized = True
         logger.info("GlassesDetector initialized")
@@ -125,11 +127,18 @@ class GlassesDetector:
         # Resize to model input size
         pil_image = pil_image.resize(self.input_size, Image.BILINEAR)
 
-        # Convert to numpy and normalize
-        img_array = np.array(pil_image, dtype=np.float32)
+        # Convert to numpy uint8 for CLAHE
+        img_array = np.array(pil_image, dtype=np.uint8)
+
+        # Apply CLAHE on L channel to normalize lighting/skin tone
+        lab = cv2.cvtColor(img_array, cv2.COLOR_RGB2LAB)
+        l, a, b = cv2.split(lab)
+        l = self._clahe.apply(l)
+        lab = cv2.merge([l, a, b])
+        img_array = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
 
         # Normalize to [0, 1]
-        img_array = img_array / 255.0
+        img_array = img_array.astype(np.float32) / 255.0
 
         # Add batch dimension
         img_array = np.expand_dims(img_array, axis=0)
@@ -218,6 +227,59 @@ class GlassesDetector:
             confidence=abs(raw_score - 0.5) * 2,
             raw_score=raw_score
         )
+
+    def result_from_scores(self, scores: np.ndarray) -> GlassesResult:
+        """Build GlassesResult from pre-computed CelebA scores (avoids double inference)."""
+        if len(scores) > self.EYEGLASSES_INDEX:
+            raw_score = float(scores[self.EYEGLASSES_INDEX])
+        else:
+            raw_score = 0.5
+
+        glasses_detected = raw_score > self.threshold
+
+        if glasses_detected:
+            confidence = (raw_score - self.threshold) / (1 - self.threshold)
+        else:
+            confidence = (self.threshold - raw_score) / self.threshold
+
+        return GlassesResult(
+            glasses_detected=glasses_detected,
+            confidence=min(confidence, 1.0),
+            raw_score=raw_score
+        )
+
+    def get_all_scores(self, face_image: np.ndarray) -> Optional[np.ndarray]:
+        """Run CelebA model inference and return all 40 sigmoid attribute scores."""
+        model = self._load_model()
+        if model is None or not self._model_loaded:
+            return None
+
+        try:
+            import tensorflow as tf
+
+            processed = self._preprocess(face_image)
+
+            if self._use_tfsm:
+                predictions = model(tf.constant(processed))
+                if isinstance(predictions, dict):
+                    output_key = list(predictions.keys())[0]
+                    raw_output = predictions[output_key].numpy()[0]
+                else:
+                    raw_output = predictions.numpy()[0]
+            else:
+                predictions = model.predict(processed, verbose=0)
+                raw_output = predictions[0]
+
+            if raw_output.max() > 1 or raw_output.min() < 0:
+                scores = 1 / (1 + np.exp(-raw_output))
+            else:
+                scores = raw_output
+
+            return scores
+
+        except Exception as e:
+            logger.error(f"CelebA score extraction error: {e}")
+            return None
 
     @property
     def is_model_loaded(self) -> bool:

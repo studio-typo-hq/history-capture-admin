@@ -46,20 +46,17 @@ DEFAULT_CONFIG = {
             "metric_range": [0, 1],
             "unit": "",
             "buckets": [
-                {"label": "No", "min": 0, "max": 0.5},
-                {"label": "Yes", "min": 0.5, "max": 1}
+                {"label": "No", "min": 0, "max": 0.55},
+                {"label": "Yes", "min": 0.55, "max": 1}
             ]
         },
         "facial_hair": {
-            "metric": "coverage_percentage",
+            "metric": "celeba_score",
             "metric_range": [0, 100],
             "unit": "%",
             "buckets": [
-                {"label": "Clean", "min": 0, "max": 5},
-                {"label": "Stubble", "min": 5, "max": 15},
-                {"label": "Short", "min": 15, "max": 30},
-                {"label": "Medium", "min": 30, "max": 50},
-                {"label": "Full", "min": 50, "max": 100}
+                {"label": "No", "min": 0, "max": 50},
+                {"label": "Yes", "min": 50, "max": 100}
             ]
         },
         "face_shape": {

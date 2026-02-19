@@ -38,10 +38,10 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      - name: Download inswapper model
+      - name: Download hyperswap model
         run: |
           mkdir -p models
-          curl -L -o models/inswapper_128.onnx "https://huggingface.co/ashleykleynhans/inswapper/resolve/main/inswapper_128.onnx"
+          curl -L -o models/hyperswap_1c_256.onnx "https://huggingface.co/facefusion/models-3.3.0/resolve/main/hyperswap_1c_256.onnx"
 
       - name: Download glasses detector model
         run: |

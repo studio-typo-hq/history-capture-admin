@@ -21,7 +21,7 @@ project_root = Path(SPECPATH)
 # Model paths
 home_dir = os.path.expanduser("~")
 insightface_models = os.path.join(home_dir, ".insightface", "models", "buffalo_l")
-inswapper_model = os.path.join(project_root, "models", "inswapper_128.onnx")
+hyperswap_model = os.path.join(project_root, "models", "hyperswap_1c_256.onnx")
 
 # Find OpenSSL libraries (macOS Homebrew only)
 openssl_lib = None
@@ -34,7 +34,7 @@ if sys.platform == 'darwin':
 # Build datas list
 datas = [
     ('app/static', 'app/static'),
-    ('models/inswapper_128.onnx', 'models'),
+    ('models/hyperswap_1c_256.onnx', 'models'),
     ('data/targets', 'data/targets'),
     ('data/attribute_config.json', 'data'),
 ]

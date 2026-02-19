@@ -2,7 +2,8 @@
 Model Manager - Singleton pattern for keeping all ML models in RAM.
 
 Manages:
-- InsightFace models (buffalo_l for detection, inswapper_128 for swap)
+- InsightFace models (buffalo_l for detection)
+- HyperSwap face swapper (hyperswap_1c_256 via ONNX Runtime)
 - CelebA model (for glasses detection)
 - MediaPipe model (downloaded automatically)
 
@@ -21,7 +22,7 @@ import onnxruntime as ort
 from ..config import (
     MODELS_DIR,
     CELEBA_MODEL_PATH,
-    INSWAPPER_MODEL_PATH,
+    HYPERSWAP_MODEL_PATH,
     INSIGHTFACE_MODEL_DIR,
 )
 
@@ -41,7 +42,7 @@ class ModelManager:
 
     Manages:
     - InsightFace face analyzer (buffalo_l)
-    - InsightFace face swapper (inswapper_128)
+    - HyperSwap face swapper (hyperswap_1c_256 via ONNX Runtime)
     - CelebA model (glasses detection) - loaded separately by GlassesDetector
     - MediaPipe model - loaded separately by FaceDetector
     """
@@ -83,10 +84,10 @@ class ModelManager:
             return ['CPUExecutionProvider']
 
     def _download_swapper_model(self, target_path: str) -> None:
-        """Download inswapper model from HuggingFace."""
-        url = "https://huggingface.co/ashleykleynhans/inswapper/resolve/main/inswapper_128.onnx"
-        logger.info(f"Downloading inswapper model from {url}...")
-        logger.info("This may take a few minutes on first run (~530MB)...")
+        """Download hyperswap model from HuggingFace."""
+        url = "https://huggingface.co/facefusion/models-3.3.0/resolve/main/hyperswap_1c_256.onnx"
+        logger.info(f"Downloading hyperswap model from {url}...")
+        logger.info("This may take a few minutes on first run...")
 
         def show_progress(block_num, block_size, total_size):
             downloaded = block_num * block_size
@@ -104,7 +105,7 @@ class ModelManager:
         except Exception as e:
             logger.error(f"Failed to download model: {e}")
             raise RuntimeError(
-                f"Failed to download inswapper_128.onnx. "
+                f"Failed to download hyperswap_1c_256.onnx. "
                 f"Please download manually from {url} and place in {os.path.dirname(target_path)}"
             )
 
@@ -148,15 +149,15 @@ class ModelManager:
 
         logger.info(f"Face analyzer loaded with {len(self.face_analyzer.models)} models")
 
-        # Load inswapper model
-        swapper_path = str(INSWAPPER_MODEL_PATH)
+        # Load hyperswap model via ONNX Runtime
+        swapper_path = str(HYPERSWAP_MODEL_PATH)
 
         if not os.path.exists(swapper_path):
-            logger.info("inswapper_128.onnx not found, downloading...")
+            logger.info("hyperswap_1c_256.onnx not found, downloading...")
             self._download_swapper_model(swapper_path)
 
-        logger.info("Loading inswapper model...")
-        self.face_swapper = insightface.model_zoo.get_model(
+        logger.info("Loading hyperswap model...")
+        self.face_swapper = ort.InferenceSession(
             swapper_path,
             providers=providers
         )
@@ -176,7 +177,7 @@ class ModelManager:
             "gpu_available": self.gpu_available,
             "face_analyzer_ready": self.face_analyzer is not None,
             "face_swapper_ready": self.face_swapper is not None,
-            "inswapper_path_exists": INSWAPPER_MODEL_PATH.exists(),
+            "hyperswap_path_exists": HYPERSWAP_MODEL_PATH.exists(),
             "celeba_path_exists": CELEBA_MODEL_PATH.exists(),
         }
 

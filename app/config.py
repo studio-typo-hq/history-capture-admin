@@ -33,7 +33,7 @@ MEDIAPIPE_MODEL_PATH = MODELS_DIR / "face_landmarker.task"
 
 # InsightFace models
 INSIGHTFACE_MODEL_DIR = MODELS_DIR / "insightface"
-INSWAPPER_MODEL_PATH = MODELS_DIR / "inswapper_128.onnx"
+HYPERSWAP_MODEL_PATH = MODELS_DIR / "hyperswap_1c_256.onnx"
 
 # =============================================================================
 # Face Detection Settings
@@ -52,13 +52,19 @@ FACE_PADDING = 0.1  # 10% padding around detected face
 # Glasses Detection (CelebA)
 # =============================================================================
 
-EYEGLASSES_THRESHOLD = 0.5
+EYEGLASSES_THRESHOLD = 0.55
 CELEBA_ATTRIBUTES = {
     "Eyeglasses": 15,
     "No_Beard": 24,
     "Mustache": 22,
     "Goatee": 16,
 }
+
+# CelebA facial hair detection indices and threshold
+CELEBA_NO_BEARD_INDEX = 24
+CELEBA_MUSTACHE_INDEX = 22
+CELEBA_GOATEE_INDEX = 16
+CELEBA_BEARD_THRESHOLD = 50  # On 0-100 scale (i.e. 0.50 on 0-1 scale)
 
 # =============================================================================
 # Skin Tone Settings (Monk Scale)

@@ -6,7 +6,14 @@ from dataclasses import dataclass
 from typing import Optional, Tuple, List
 
 from .utils import Point, get_landmark_point, pixels_to_mm, create_convex_mask
-from ..config import BEARD_STYLE_THRESHOLDS, BEARD_DETECTION_THRESHOLD
+from ..config import (
+    BEARD_STYLE_THRESHOLDS,
+    BEARD_DETECTION_THRESHOLD,
+    CELEBA_BEARD_THRESHOLD,
+    CELEBA_NO_BEARD_INDEX,
+    CELEBA_MUSTACHE_INDEX,
+    CELEBA_GOATEE_INDEX,
+)
 
 
 # Core chin/jaw area for beard detection
@@ -46,13 +53,44 @@ class BeardResult:
 
 
 class BeardDetector:
-    """Detect and measure facial hair using landmark ROI and color analysis."""
+    """Detect and measure facial hair using CelebA model or landmark ROI color analysis."""
 
     def __init__(self):
         self.iris_reference_mm = 12.2
         # HSV thresholds for dark hair detection
         self.hair_hsv_lower = np.array([0, 0, 0])
         self.hair_hsv_upper = np.array([180, 255, 80])  # Low value = dark
+
+    def detect_from_celeba(self, celeba_scores: np.ndarray) -> BeardResult:
+        """
+        Detect beard using CelebA model attribute scores.
+
+        Uses No_Beard (inverted), Mustache, and Goatee attributes.
+
+        Args:
+            celeba_scores: Array of 40 sigmoid scores from CelebA model.
+
+        Returns:
+            BeardResult with detection and classification.
+        """
+        no_beard = float(celeba_scores[CELEBA_NO_BEARD_INDEX])
+        mustache = float(celeba_scores[CELEBA_MUSTACHE_INDEX])
+        goatee = float(celeba_scores[CELEBA_GOATEE_INDEX])
+
+        beard_score = max(1.0 - no_beard, mustache, goatee)
+        coverage = beard_score * 100.0
+
+        beard_detected = coverage >= CELEBA_BEARD_THRESHOLD
+        style = self._classify_style(coverage, None, 0)
+
+        return BeardResult(
+            beard_detected=beard_detected,
+            confidence=beard_score,
+            coverage_percentage=coverage,
+            beard_length_px=None,
+            beard_length_mm=None,
+            style=style,
+        )
 
     def detect(self, image: np.ndarray, landmarks, iris_diameter_px: Optional[float] = None) -> BeardResult:
         """
