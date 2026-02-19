@@ -47,6 +47,11 @@ jobs:
         run: |
           curl -L -o models/glasses_detector.tflite "https://storage.googleapis.com/mediapipe-models/image_classifier/glasses_classifier/float32/1/glasses_classifier.tflite" || echo "Glasses model download failed, will use fallback"
 
+      - name: Download MediaPipe face landmarker model
+        run: |
+          mkdir -p models
+          curl -L -o models/face_landmarker.task "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+
       - name: Download CelebA facial attributes model
         shell: bash
         run: |

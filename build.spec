@@ -48,6 +48,11 @@ celeba_model_dir = os.path.join(project_root, "models", "facial_attributes")
 if os.path.exists(celeba_model_dir):
     datas.append((celeba_model_dir, os.path.join('models', 'facial_attributes')))
 
+# Add MediaPipe face landmarker model if exists
+face_landmarker_model = os.path.join(project_root, "models", "face_landmarker.task")
+if os.path.exists(face_landmarker_model):
+    datas.append((face_landmarker_model, 'models'))
+
 # Add glasses detector model if exists
 glasses_model = os.path.join(project_root, "models", "glasses_detector.tflite")
 if os.path.exists(glasses_model):
