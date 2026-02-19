@@ -43,6 +43,11 @@ datas = [
 if os.path.exists(insightface_models):
     datas.append((insightface_models, os.path.join('.insightface', 'models', 'buffalo_l')))
 
+# Add CelebA facial attributes model (glasses + beard detection)
+celeba_model_dir = os.path.join(project_root, "models", "facial_attributes")
+if os.path.exists(celeba_model_dir):
+    datas.append((celeba_model_dir, os.path.join('models', 'facial_attributes')))
+
 # Add glasses detector model if exists
 glasses_model = os.path.join(project_root, "models", "glasses_detector.tflite")
 if os.path.exists(glasses_model):
