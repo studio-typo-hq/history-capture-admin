@@ -32,7 +32,7 @@ from ..core.model_manager import get_model_manager
 from ..matching.target_database import get_database, VariationKey, TARGETS_DIR
 from ..matching.matcher import get_matcher
 from ..swap.faceswap import get_face_swapper
-from ..config import SHOW_DEBUG_INFO
+from ..config import SHOW_DEBUG_INFO, SWAP_MODEL
 from ..config_manager import get_config_manager
 
 logger = logging.getLogger(__name__)
@@ -576,7 +576,8 @@ async def find_matching_target(
 async def swap_face(
     source: UploadFile = File(..., description="User face image"),
     target_id: Optional[str] = Form(None, description="Target ID"),
-    auto_match: bool = Form(True, description="Auto-select best variation")
+    auto_match: bool = Form(True, description="Auto-select best variation"),
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
 ):
     """
     Perform face swap.
@@ -644,7 +645,7 @@ async def swap_face(
         target_bytes = f.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
 
     if not swap_result.success:
         raise HTTPException(
@@ -662,14 +663,15 @@ async def swap_face(
 @router.post("/swap/custom")
 async def swap_face_custom(
     source: UploadFile = File(..., description="User face image"),
-    target: UploadFile = File(..., description="Custom target image")
+    target: UploadFile = File(..., description="Custom target image"),
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
 ):
     """Perform face swap with a custom target image."""
     source_bytes = await source.read()
     target_bytes = await target.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
 
     if not swap_result.success:
         raise HTTPException(
@@ -691,6 +693,7 @@ async def full_pipeline(
     image: UploadFile = File(..., description="User face image"),
     target_id: Optional[str] = Query(None, description="Specific target to use"),
     return_analysis: bool = Query(True, description="Include analysis results"),
+    swap_model: Optional[str] = Query(None, description="Swap model: 'hyperswap' or 'inswapper'"),
 ):
     """Complete pipeline: analyze -> match -> swap -> return."""
     start_time = time.time()
@@ -758,7 +761,7 @@ async def full_pipeline(
             target_bytes = f.read()
 
         swapper = get_face_swapper()
-        swap_result = swapper.swap_from_bytes(source_bytes, target_bytes)
+        swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
 
         if not swap_result.success:
             return PipelineResponse(
@@ -866,6 +869,15 @@ async def get_config():
     }
 
 
+@router.get("/config/swap-model")
+async def get_swap_model_config():
+    """Get available swap models and the server default."""
+    return {
+        "default": SWAP_MODEL,
+        "available": ["hyperswap", "inswapper"]
+    }
+
+
 # ============ Attribute Configuration Endpoints ============
 
 @router.get("/config/attributes")
@@ -958,7 +970,8 @@ async def export_data():
 async def swap_face_with_analysis(
     source: UploadFile = File(..., description="User face image"),
     target_id: Optional[str] = Form(None, description="Target ID"),
-    auto_match: bool = Form(True, description="Auto-select best variation")
+    auto_match: bool = Form(True, description="Auto-select best variation"),
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
 ):
     """
     Perform face swap and return both the result image and analysis data.
@@ -1090,7 +1103,7 @@ async def swap_face_with_analysis(
         target_bytes = f.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
 
     if not swap_result.success:
         raise HTTPException(

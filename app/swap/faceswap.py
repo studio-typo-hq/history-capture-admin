@@ -1,8 +1,9 @@
 """
-Face Swap Module - Core face swapping functionality using HyperSwap.
+Face Swap Module - Core face swapping functionality.
 
 Takes a source face image and a target image, swaps the face from source
-onto all detected faces in the target using hyperswap_1c_256 ONNX model.
+onto all detected faces in the target. Supports both inswapper_128 (InsightFace)
+and hyperswap_1c_256 (ONNX) models, switchable per-request or via SWAP_MODEL env var.
 """
 
 import cv2
@@ -160,9 +161,10 @@ class SwapResult:
 
 class FaceSwapper:
     """
-    Face swapping using HyperSwap model.
+    Face swapping using InsightFace or HyperSwap model.
 
-    Uses buffalo_l for face detection and hyperswap_1c_256 for face swapping.
+    Uses buffalo_l for face detection and either inswapper_128 or
+    hyperswap_1c_256 for face swapping (configured via SWAP_MODEL).
     """
 
     _instance = None
@@ -185,14 +187,13 @@ class FaceSwapper:
 
     def _run_hyperswap(
         self,
+        session,
         source_embedding: np.ndarray,
         target_face,
         target_image: np.ndarray,
         mask: np.ndarray
     ) -> np.ndarray:
         """Run hyperswap on a single target face."""
-        session = self.model_manager.face_swapper
-
         crop_frame, affine_matrix = warp_face(target_image, target_face.kps)
         prepared_frame = prepare_crop_frame(crop_frame)
 
@@ -213,7 +214,8 @@ class FaceSwapper:
     def swap(
         self,
         source_image: np.ndarray,
-        target_image: np.ndarray
+        target_image: np.ndarray,
+        swap_model: Optional[str] = None
     ) -> SwapResult:
         """
         Perform face swap from source to target.
@@ -221,6 +223,7 @@ class FaceSwapper:
         Args:
             source_image: BGR image with the face to use
             target_image: BGR image where to place the face
+            swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
 
         Returns:
             SwapResult with the swapped image
@@ -228,8 +231,11 @@ class FaceSwapper:
         if not self.model_manager.is_loaded:
             self.model_manager.load_models()
 
+        model_type = swap_model if swap_model in ('inswapper', 'hyperswap') else SWAP_MODEL
+        print(f'[FaceSwap] Using {model_type} model')
+
         face_analyzer = self.model_manager.face_analyzer
-        face_swapper = self.model_manager.face_swapper
+        face_swapper = self.model_manager.get_swapper(model_type)
 
         if face_analyzer is None or face_swapper is None:
             return SwapResult(
@@ -262,12 +268,16 @@ class FaceSwapper:
         source_faces_sorted = sorted(source_faces, key=get_face_area, reverse=True)
         source_face = source_faces_sorted[0]
 
-        source_embedding = get_normed_embedding(source_face).reshape(1, -1).astype(np.float32)
-        mask = create_face_mask()
-
         result = target_image.copy()
-        for target_face in target_faces:
-            result = self._run_hyperswap(source_embedding, target_face, result, mask)
+
+        if model_type == "inswapper":
+            for target_face in target_faces:
+                result = face_swapper.get(result, target_face, source_face, paste_back=True)
+        else:
+            source_embedding = get_normed_embedding(source_face).reshape(1, -1).astype(np.float32)
+            mask = create_face_mask()
+            for target_face in target_faces:
+                result = self._run_hyperswap(face_swapper, source_embedding, target_face, result, mask)
 
         success, buffer = cv2.imencode('.png', result)
         if not success:
@@ -289,7 +299,8 @@ class FaceSwapper:
     def swap_from_bytes(
         self,
         source_bytes: bytes,
-        target_bytes: bytes
+        target_bytes: bytes,
+        swap_model: Optional[str] = None
     ) -> SwapResult:
         """
         Perform face swap from image bytes.
@@ -297,6 +308,7 @@ class FaceSwapper:
         Args:
             source_bytes: Source image bytes (face to use)
             target_bytes: Target image bytes (where to place face)
+            swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
 
         Returns:
             SwapResult with the swapped image
@@ -319,12 +331,13 @@ class FaceSwapper:
                 error_message="Could not decode target image"
             )
 
-        return self.swap(source_img, target_img)
+        return self.swap(source_img, target_img, swap_model=swap_model)
 
     def swap_from_files(
         self,
         source_path: str,
-        target_path: str
+        target_path: str,
+        swap_model: Optional[str] = None
     ) -> SwapResult:
         """
         Perform face swap from image files.
@@ -332,6 +345,7 @@ class FaceSwapper:
         Args:
             source_path: Path to source image
             target_path: Path to target image
+            swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
 
         Returns:
             SwapResult with the swapped image
@@ -351,7 +365,7 @@ class FaceSwapper:
                 error_message=f"Could not load target image: {target_path}"
             )
 
-        return self.swap(source_img, target_img)
+        return self.swap(source_img, target_img, swap_model=swap_model)
 
     def get_face_count(self, image: np.ndarray) -> int:
         """

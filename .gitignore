@@ -13,6 +13,7 @@ env/
 build/
 dist/
 *.spec.bak
+output
 
 # Models (large files - downloaded at build/runtime)
 models/

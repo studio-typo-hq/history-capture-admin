@@ -547,6 +547,7 @@
     <header class="header">
         <h1>Face Swap</h1>
         <div style="display: flex; gap: 15px; align-items: center;">
+            <span id="model-indicator" style="font-size: 0.7rem; color: #999; background: #f0f0f0; padding: 3px 8px; border-radius: 3px;">HyperSwap</span>
             <a href="/bulk" style="color: #888; text-decoration: none; font-size: 0.75rem;">Bulk Analysis</a>
             <a href="/admin" style="color: #888; text-decoration: none; font-size: 0.75rem;">Admin</a>
         </div>
@@ -690,8 +691,19 @@
                 console.log('Could not fetch config');
             }
 
+            updateModelIndicator();
             loadTargets();
         });
+
+        function getSwapModel() {
+            return localStorage.getItem('swap_model') || 'hyperswap';
+        }
+
+        function updateModelIndicator() {
+            const model = getSwapModel();
+            const el = document.getElementById('model-indicator');
+            el.textContent = model === 'hyperswap' ? 'HyperSwap' : 'InSwapper';
+        }
 
         async function loadTargets() {
             try {
@@ -742,6 +754,7 @@
 
         async function processSwap() {
             if (!uploadedFile || targets.length === 0) return;
+            updateModelIndicator();
 
             const btn = document.getElementById('process-btn');
             const loading = document.getElementById('loading');
@@ -756,6 +769,7 @@
                 formData.append('source', uploadedFile);
                 formData.append('target_id', targets[currentIndex].id);
                 formData.append('auto_match', 'true');
+                formData.append('swap_model', getSwapModel());
 
                 // Use the appropriate endpoint based on debug mode
                 const endpoint = showDebugInfo ? '/swap/with-analysis' : '/swap';

@@ -33,7 +33,13 @@ MEDIAPIPE_MODEL_PATH = MODELS_DIR / "face_landmarker.task"
 
 # InsightFace models
 INSIGHTFACE_MODEL_DIR = MODELS_DIR / "insightface"
+INSWAPPER_MODEL_PATH = MODELS_DIR / "inswapper_128.onnx"
 HYPERSWAP_MODEL_PATH = MODELS_DIR / "hyperswap_1c_256.onnx"
+
+# Swap model selection: "hyperswap" or "inswapper" (env: SWAP_MODEL)
+SWAP_MODEL = os.environ.get("SWAP_MODEL", "hyperswap").lower()
+if SWAP_MODEL not in ("inswapper", "hyperswap"):
+    raise ValueError(f"Invalid SWAP_MODEL: '{SWAP_MODEL}'. Must be 'inswapper' or 'hyperswap'")
 
 # =============================================================================
 # Face Detection Settings

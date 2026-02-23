@@ -211,6 +211,49 @@
             background: #fafafa;
         }
 
+        /* Settings Section */
+        .settings-section {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .settings-section h2 {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .setting-label {
+            font-size: 0.8rem;
+            color: #555;
+        }
+
+        .setting-select {
+            padding: 5px 8px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            background: #fff;
+            color: #333;
+            font-size: 0.75rem;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .setting-select:focus {
+            border-color: #999;
+        }
+
         /* Main Content - Matrix */
         .main-content {
             flex: 1;
@@ -675,6 +718,18 @@
     <div class="container">
         <!-- Sidebar: Target List -->
         <div class="sidebar">
+            <!-- Settings -->
+            <div class="settings-section">
+                <h2>Settings</h2>
+                <div class="setting-row">
+                    <span class="setting-label">Swap Model</span>
+                    <select class="setting-select" id="swap-model-select" onchange="onSwapModelChange(this.value)">
+                        <option value="hyperswap">HyperSwap</option>
+                        <option value="inswapper">InSwapper</option>
+                    </select>
+                </div>
+            </div>
+
             <div class="sidebar-header">
                 <h2>Targets</h2>
                 <span id="target-count">0</span>
@@ -807,8 +862,19 @@
         document.addEventListener('DOMContentLoaded', init);
 
         async function init() {
+            loadSwapModelSetting();
             await loadConfig();
             await loadTargets();
+        }
+
+        function loadSwapModelSetting() {
+            const saved = localStorage.getItem('swap_model') || 'hyperswap';
+            document.getElementById('swap-model-select').value = saved;
+        }
+
+        function onSwapModelChange(value) {
+            localStorage.setItem('swap_model', value);
+            showToast(`Swap model set to ${value === 'hyperswap' ? 'HyperSwap' : 'InSwapper'}`, 'success');
         }
 
         async function loadConfig() {
