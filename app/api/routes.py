@@ -577,7 +577,8 @@ async def swap_face(
     source: UploadFile = File(..., description="User face image"),
     target_id: Optional[str] = Form(None, description="Target ID"),
     auto_match: bool = Form(True, description="Auto-select best variation"),
-    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'"),
+    face_restore: Optional[bool] = Form(None, description="Apply GFPGAN face restoration (default: server config)")
 ):
     """
     Perform face swap.
@@ -645,7 +646,7 @@ async def swap_face(
         target_bytes = f.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model, face_restore=face_restore)
 
     if not swap_result.success:
         raise HTTPException(
@@ -664,14 +665,15 @@ async def swap_face(
 async def swap_face_custom(
     source: UploadFile = File(..., description="User face image"),
     target: UploadFile = File(..., description="Custom target image"),
-    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'"),
+    face_restore: Optional[bool] = Form(None, description="Apply GFPGAN face restoration (default: server config)")
 ):
     """Perform face swap with a custom target image."""
     source_bytes = await source.read()
     target_bytes = await target.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model, face_restore=face_restore)
 
     if not swap_result.success:
         raise HTTPException(
@@ -694,6 +696,7 @@ async def full_pipeline(
     target_id: Optional[str] = Query(None, description="Specific target to use"),
     return_analysis: bool = Query(True, description="Include analysis results"),
     swap_model: Optional[str] = Query(None, description="Swap model: 'hyperswap' or 'inswapper'"),
+    face_restore: Optional[bool] = Query(None, description="Apply GFPGAN face restoration (default: server config)"),
 ):
     """Complete pipeline: analyze -> match -> swap -> return."""
     start_time = time.time()
@@ -761,7 +764,7 @@ async def full_pipeline(
             target_bytes = f.read()
 
         swapper = get_face_swapper()
-        swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
+        swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model, face_restore=face_restore)
 
         if not swap_result.success:
             return PipelineResponse(
@@ -971,7 +974,8 @@ async def swap_face_with_analysis(
     source: UploadFile = File(..., description="User face image"),
     target_id: Optional[str] = Form(None, description="Target ID"),
     auto_match: bool = Form(True, description="Auto-select best variation"),
-    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'")
+    swap_model: Optional[str] = Form(None, description="Swap model: 'hyperswap' or 'inswapper'"),
+    face_restore: Optional[bool] = Form(None, description="Apply GFPGAN face restoration (default: server config)")
 ):
     """
     Perform face swap and return both the result image and analysis data.
@@ -1103,7 +1107,7 @@ async def swap_face_with_analysis(
         target_bytes = f.read()
 
     swapper = get_face_swapper()
-    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model)
+    swap_result = swapper.swap_from_bytes(source_bytes, target_bytes, swap_model=swap_model, face_restore=face_restore)
 
     if not swap_result.success:
         raise HTTPException(

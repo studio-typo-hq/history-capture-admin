@@ -19,6 +19,90 @@ import urllib.request
 
 import onnxruntime as ort
 
+try:
+    import types as _types
+    import importlib.util as _il_util
+
+    # Permissive stub for training-only modules not present in older basicsr.
+    class _StubModule(_types.ModuleType):
+        def __init__(self, name):
+            super().__init__(name)
+            self.__path__ = []
+            self.__package__ = name
+        def __getattr__(self, name):
+            if name.startswith('__') and name.endswith('__'):
+                raise AttributeError(name)
+            return type(name, (), {})
+
+    # Only stub training-only loss modules that are genuinely missing.
+    for _mod_name in ['basicsr.losses.gan_loss', 'basicsr.losses.basic_loss']:
+        if _mod_name not in sys.modules:
+            sys.modules[_mod_name] = _StubModule(_mod_name)
+
+    # Helper: create a fake package that skips __init__.py but keeps real __path__
+    def _make_fake_package(pkg_name):
+        spec = _il_util.find_spec(pkg_name)
+        if spec is None:
+            raise ImportError(f'{pkg_name} package not found')
+        pkg = _types.ModuleType(pkg_name)
+        pkg.__package__ = pkg_name
+        pkg.__spec__ = spec
+        if hasattr(spec, 'submodule_search_locations') and spec.submodule_search_locations:
+            pkg.__path__ = list(spec.submodule_search_locations)
+        elif spec.origin:
+            pkg.__path__ = [os.path.dirname(spec.origin)]
+        elif hasattr(sys, '_MEIPASS'):
+            pkg.__path__ = [os.path.join(sys._MEIPASS, pkg_name)]
+        else:
+            raise ImportError(f'Cannot determine {pkg_name} package path')
+        sys.modules[pkg_name] = pkg
+        return pkg
+
+    # Bypass basicsr/__init__.py — it does `from .archs import *` etc. which
+    # triggers directory scanning that crashes in PyInstaller. Creating a fake
+    # package with real __path__ lets all submodule imports resolve normally.
+    _make_fake_package('basicsr')
+
+    # Now import basicsr.utils (resolves via real __path__, loads normally)
+    import basicsr.utils
+    import basicsr.utils.download_util as _dl_util
+    if not hasattr(_dl_util, 'load_file_from_url'):
+        def _load_file_from_url(url, model_dir=None, progress=True, file_name=None):
+            from torch.hub import download_url_to_file, get_dir
+            hub_dir = get_dir()
+            if model_dir is None:
+                model_dir = os.path.join(hub_dir, 'checkpoints')
+            os.makedirs(model_dir, exist_ok=True)
+            if file_name is None:
+                file_name = url.split('/')[-1]
+            cached_file = os.path.join(model_dir, file_name)
+            if not os.path.exists(cached_file):
+                download_url_to_file(url, cached_file, progress=progress)
+            return cached_file
+        _dl_util.load_file_from_url = _load_file_from_url
+
+    # Patch scandir to handle missing directories in PyInstaller builds.
+    if hasattr(basicsr.utils, 'scandir'):
+        _original_scandir = basicsr.utils.scandir
+        def _safe_scandir(dir_path, suffix=None, recursive=False, full_path=False):
+            if not os.path.isdir(dir_path):
+                return iter([])
+            return _original_scandir(dir_path, suffix=suffix, recursive=recursive, full_path=full_path)
+        basicsr.utils.scandir = _safe_scandir
+
+    # Bypass gfpgan/__init__.py — same reason as basicsr above.
+    for _key in list(sys.modules.keys()):
+        if _key.startswith('gfpgan'):
+            del sys.modules[_key]
+    _make_fake_package('gfpgan')
+
+    from gfpgan.utils import GFPGANer
+    GFPGAN_AVAILABLE = True
+except (ImportError, Exception) as e:
+    print(f'GFPGAN not available: {e}')
+    logging.getLogger(__name__).warning(f'GFPGAN not available: {e}')
+    GFPGAN_AVAILABLE = False
+
 from ..config import (
     MODELS_DIR,
     CELEBA_MODEL_PATH,
@@ -26,6 +110,9 @@ from ..config import (
     INSWAPPER_MODEL_PATH,
     INSIGHTFACE_MODEL_DIR,
     SWAP_MODEL,
+    GFPGAN_MODEL_PATH,
+    GFPGAN_MODEL_URL,
+    FACE_RESTORE,
 )
 
 logger = logging.getLogger(__name__)
@@ -64,6 +151,7 @@ class ModelManager:
         self.face_analyzer = None
         self.inswapper_model = None
         self.hyperswap_model = None
+        self.gfpgan_model = None
         self.swap_model_type: str = SWAP_MODEL
         self.gpu_available = False
         self._loaded = False
@@ -87,13 +175,9 @@ class ModelManager:
             self.gpu_available = False
             return ['CPUExecutionProvider']
 
-    def _download_swapper_model(self, target_path: str, model_type: str) -> None:
-        """Download face swapper model from HuggingFace."""
-        if model_type == "inswapper":
-            url = "https://huggingface.co/ashleykleynhans/inswapper/resolve/main/inswapper_128.onnx"
-        else:
-            url = "https://huggingface.co/facefusion/models-3.3.0/resolve/main/hyperswap_1c_256.onnx"
-        logger.info(f"Downloading {model_type} model from {url}...")
+    def _download_model(self, target_path: str, url: str) -> None:
+        """Download a model file from a URL."""
+        logger.info(f"Downloading model from {url}...")
         logger.info("This may take a few minutes on first run...")
 
         def show_progress(block_num, block_size, total_size):
@@ -115,6 +199,14 @@ class ModelManager:
                 f"Failed to download model. "
                 f"Please download manually from {url} and place in {os.path.dirname(target_path)}"
             )
+
+    def _download_swapper_model(self, target_path: str, model_type: str) -> None:
+        """Download face swapper model from HuggingFace."""
+        if model_type == "inswapper":
+            url = "https://huggingface.co/ashleykleynhans/inswapper/resolve/main/inswapper_128.onnx"
+        else:
+            url = "https://huggingface.co/facefusion/models-3.3.0/resolve/main/hyperswap_1c_256.onnx"
+        self._download_model(target_path, url)
 
     def load_models(self) -> None:
         """Load InsightFace models into memory."""
@@ -183,6 +275,31 @@ class ModelManager:
         )
 
         self.swap_model_type = SWAP_MODEL
+
+        # 3. Load GFPGAN face restoration model (optional)
+        logger.info(f"GFPGAN status: available={GFPGAN_AVAILABLE}, restore_enabled={FACE_RESTORE}, model_exists={GFPGAN_MODEL_PATH.exists()}, model_path={GFPGAN_MODEL_PATH}")
+        if FACE_RESTORE and GFPGAN_AVAILABLE:
+            try:
+                gfpgan_path = str(GFPGAN_MODEL_PATH)
+                if not os.path.exists(gfpgan_path):
+                    logger.info("GFPGANv1.4.pth not found, downloading...")
+                    self._download_model(gfpgan_path, GFPGAN_MODEL_URL)
+
+                logger.info("Loading GFPGAN face restoration model...")
+                self.gfpgan_model = GFPGANer(
+                    model_path=gfpgan_path,
+                    upscale=1,
+                    arch='clean',
+                    channel_multiplier=2,
+                    bg_upsampler=None
+                )
+                logger.info("GFPGAN model loaded successfully")
+            except Exception as e:
+                logger.warning(f"Failed to load GFPGAN model: {e}")
+                self.gfpgan_model = None
+        elif FACE_RESTORE and not GFPGAN_AVAILABLE:
+            logger.warning("FACE_RESTORE enabled but gfpgan package not installed. Skipping.")
+
         self._loaded = True
         logger.info(f"All models loaded successfully! (Default: {SWAP_MODEL}, GPU: {self.gpu_available})")
 
@@ -206,9 +323,12 @@ class ModelManager:
             "inswapper_ready": self.inswapper_model is not None,
             "hyperswap_ready": self.hyperswap_model is not None,
             "swap_model_default": self.swap_model_type,
+            "gfpgan_ready": self.gfpgan_model is not None,
+            "face_restore_enabled": FACE_RESTORE,
             "inswapper_path_exists": INSWAPPER_MODEL_PATH.exists(),
             "hyperswap_path_exists": HYPERSWAP_MODEL_PATH.exists(),
             "celeba_path_exists": CELEBA_MODEL_PATH.exists(),
+            "gfpgan_path_exists": GFPGAN_MODEL_PATH.exists(),
         }
 
 

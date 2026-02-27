@@ -1,6 +1,6 @@
 {
   "version": "3.0",
-  "updated": "2026-02-19T14:57:53.346631",
+  "updated": "2026-02-25T17:13:48.368368",
   "targets": [
     {
       "id": "abcb5b95",
@@ -17,7 +17,7 @@
       "default_image": "default.png",
       "variations": {
         "st0_g0_fh0_fs0": {
-          "id": "65e2f86d",
+          "id": "518401dc",
           "filename": "var_st0_g0_fh0_fs0.jpg",
           "key": {
             "skin_tone": 0,
@@ -25,10 +25,10 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-02-11T12:07:10.349356"
+          "added_date": "2026-02-25T16:33:59.066711"
         },
         "st1_g0_fh0_fs0": {
-          "id": "71b4683d",
+          "id": "997e2ba9",
           "filename": "var_st1_g0_fh0_fs0.jpg",
           "key": {
             "skin_tone": 1,
@@ -36,10 +36,10 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-02-11T12:07:21.501012"
+          "added_date": "2026-02-23T17:26:38.097753"
         },
         "st2_g0_fh0_fs0": {
-          "id": "49a86020",
+          "id": "bde368d5",
           "filename": "var_st2_g0_fh0_fs0.jpg",
           "key": {
             "skin_tone": 2,
@@ -47,10 +47,10 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-02-11T12:07:30.629610"
+          "added_date": "2026-02-23T17:26:28.869075"
         },
         "st0_g0_fh0_fs1": {
-          "id": "4417c8c1",
+          "id": "3939ac64",
           "filename": "var_st0_g0_fh0_fs1.jpg",
           "key": {
             "skin_tone": 0,
@@ -58,7 +58,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-02-19T14:55:43.165021"
+          "added_date": "2026-02-25T16:35:08.714443"
         },
         "st1_g0_fh0_fs1": {
           "id": "66cc298f",
@@ -105,15 +105,15 @@
           "added_date": "2026-02-11T12:08:36.440797"
         },
         "st2_g0_fh1_fs0": {
-          "id": "1de7a0a4",
-          "filename": "var_st2_g0_fh1_fs0.jpg",
+          "id": "b5eb41ff",
+          "filename": "var_st2_g0_fh1_fs0.jpeg",
           "key": {
             "skin_tone": 2,
             "glasses": 0,
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-02-11T12:08:50.406382"
+          "added_date": "2026-02-25T17:13:48.368368"
         },
         "st0_g0_fh1_fs1": {
           "id": "f999c85d",

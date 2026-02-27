@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 
 from ..core.model_manager import get_model_manager
+from ..config import SWAP_MODEL, FACE_RESTORE
 
 logger = logging.getLogger(__name__)
 
@@ -215,7 +216,8 @@ class FaceSwapper:
         self,
         source_image: np.ndarray,
         target_image: np.ndarray,
-        swap_model: Optional[str] = None
+        swap_model: Optional[str] = None,
+        face_restore: Optional[bool] = None
     ) -> SwapResult:
         """
         Perform face swap from source to target.
@@ -224,6 +226,7 @@ class FaceSwapper:
             source_image: BGR image with the face to use
             target_image: BGR image where to place the face
             swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
+            face_restore: Whether to apply GFPGAN face restoration. Defaults to FACE_RESTORE config.
 
         Returns:
             SwapResult with the swapped image
@@ -279,6 +282,24 @@ class FaceSwapper:
             for target_face in target_faces:
                 result = self._run_hyperswap(face_swapper, source_embedding, target_face, result, mask)
 
+        # Face restoration with GFPGAN
+        should_restore = face_restore if face_restore is not None else FACE_RESTORE
+        if should_restore:
+            gfpgan = self.model_manager.gfpgan_model
+            if gfpgan is not None:
+                try:
+                    _, _, restored_img = gfpgan.enhance(
+                        result,
+                        has_aligned=False,
+                        only_center_face=False,
+                        paste_back=True
+                    )
+                    if restored_img is not None:
+                        result = restored_img
+                        logger.debug("Face restoration applied successfully")
+                except Exception as e:
+                    logger.warning(f"Face restoration failed, using unrestored result: {e}")
+
         success, buffer = cv2.imencode('.png', result)
         if not success:
             return SwapResult(
@@ -300,7 +321,8 @@ class FaceSwapper:
         self,
         source_bytes: bytes,
         target_bytes: bytes,
-        swap_model: Optional[str] = None
+        swap_model: Optional[str] = None,
+        face_restore: Optional[bool] = None
     ) -> SwapResult:
         """
         Perform face swap from image bytes.
@@ -309,6 +331,7 @@ class FaceSwapper:
             source_bytes: Source image bytes (face to use)
             target_bytes: Target image bytes (where to place face)
             swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
+            face_restore: Whether to apply GFPGAN face restoration. Defaults to FACE_RESTORE config.
 
         Returns:
             SwapResult with the swapped image
@@ -331,13 +354,14 @@ class FaceSwapper:
                 error_message="Could not decode target image"
             )
 
-        return self.swap(source_img, target_img, swap_model=swap_model)
+        return self.swap(source_img, target_img, swap_model=swap_model, face_restore=face_restore)
 
     def swap_from_files(
         self,
         source_path: str,
         target_path: str,
-        swap_model: Optional[str] = None
+        swap_model: Optional[str] = None,
+        face_restore: Optional[bool] = None
     ) -> SwapResult:
         """
         Perform face swap from image files.
@@ -346,6 +370,7 @@ class FaceSwapper:
             source_path: Path to source image
             target_path: Path to target image
             swap_model: Which model to use ('inswapper' or 'hyperswap'). Defaults to SWAP_MODEL config.
+            face_restore: Whether to apply GFPGAN face restoration. Defaults to FACE_RESTORE config.
 
         Returns:
             SwapResult with the swapped image
@@ -365,7 +390,7 @@ class FaceSwapper:
                 error_message=f"Could not load target image: {target_path}"
             )
 
-        return self.swap(source_img, target_img, swap_model=swap_model)
+        return self.swap(source_img, target_img, swap_model=swap_model, face_restore=face_restore)
 
     def get_face_count(self, image: np.ndarray) -> int:
         """

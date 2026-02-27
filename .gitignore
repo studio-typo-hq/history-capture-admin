@@ -22,6 +22,10 @@ models/
 *.h5
 *.task
 *.pb
+*.pth
+
+# GFPGAN auto-downloaded weights cache
+gfpgan/
 
 # Data folder - targets are bundled with build
 # Uncomment below to exclude user data from repo:

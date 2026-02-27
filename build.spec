@@ -35,6 +35,7 @@ if sys.platform == 'darwin':
 datas = [
     ('app/static', 'app/static'),
     ('models/hyperswap_1c_256.onnx', 'models'),
+    ('models/inswapper_128.onnx', 'models'),
     ('data/targets', 'data/targets'),
     ('data/attribute_config.json', 'data'),
 ]
@@ -57,6 +58,11 @@ if os.path.exists(face_landmarker_model):
 glasses_model = os.path.join(project_root, "models", "glasses_detector.tflite")
 if os.path.exists(glasses_model):
     datas.append((glasses_model, 'models'))
+
+# Add GFPGAN face restoration model if exists
+gfpgan_model = os.path.join(project_root, "models", "GFPGANv1.4.pth")
+if os.path.exists(gfpgan_model):
+    datas.append((gfpgan_model, 'models'))
 
 a = Analysis(
     ['main.py'],
@@ -124,6 +130,31 @@ a = Analysis(
         # Scikit-learn
         'sklearn',
         'sklearn.cluster',
+        # GFPGAN / Face Restoration
+        'gfpgan',
+        'gfpgan.utils',
+        'gfpgan.archs',
+        'gfpgan.archs.gfpganv1_clean_arch',
+        'gfpgan.archs.gfpganv1_arch',
+        'gfpgan.archs.gfpgan_bilinear_arch',
+        'basicsr',
+        'basicsr.utils',
+        'basicsr.utils.download_util',
+        'basicsr.utils.registry',
+        'basicsr.archs',
+        'facexlib',
+        'facexlib.utils',
+        'facexlib.utils.face_restoration_helper',
+        'facexlib.detection',
+        'facexlib.parsing',
+        # PyTorch (required by GFPGAN)
+        'torch',
+        'torch.hub',
+        'torch.nn',
+        'torch.nn.functional',
+        'torchvision',
+        'torchvision.transforms',
+        'torchvision.transforms.functional',
         # Other
         'multipart',
         'python_multipart',

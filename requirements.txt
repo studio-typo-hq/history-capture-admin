@@ -9,12 +9,17 @@ mediapipe>=0.10.0
 tensorflow>=2.13.0
 insightface==0.7.3
 onnxruntime>=1.15.0
-albumentations==1.3.1
+albumentations>=1.3.1
+
+# Face Restoration (on Python 3.13: pip install basicsr==1.3.3.3 && pip install gfpgan --no-deps)
+gfpgan>=1.3.8
+basicsr==1.3.3.3
+facexlib>=0.3.0
 
 # Image processing
-opencv-python==4.10.0.84
+opencv-python>=4.8.0
 Pillow>=10.0.0
-numpy>=1.24.0,<2.0.0
+numpy>=1.24.0
 scikit-learn>=1.3.0
 
 # Utilities

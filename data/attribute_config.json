@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "updated": "2026-02-17T13:40:02.590668",
+  "updated": "2026-02-27T16:02:41.243961",
   "attributes": {
     "skin_tone": {
       "metric": "ita_angle",
@@ -13,18 +13,18 @@
         {
           "label": "Dark",
           "min": -90,
-          "max": -10,
+          "max": -55,
           "color": "#6b4423"
         },
         {
           "label": "Medium",
-          "min": -10,
-          "max": 25,
+          "min": -55,
+          "max": 35,
           "color": "#c49a6c"
         },
         {
           "label": "Light",
-          "min": 25,
+          "min": 35,
           "max": 60,
           "color": "#f0dcc8"
         }
@@ -81,11 +81,11 @@
         {
           "label": "Round",
           "min": 0.8,
-          "max": 1.16
+          "max": 1.2
         },
         {
           "label": "Oval",
-          "min": 1.16,
+          "min": 1.2,
           "max": 2
         }
       ]

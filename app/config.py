@@ -37,9 +37,14 @@ INSWAPPER_MODEL_PATH = MODELS_DIR / "inswapper_128.onnx"
 HYPERSWAP_MODEL_PATH = MODELS_DIR / "hyperswap_1c_256.onnx"
 
 # Swap model selection: "hyperswap" or "inswapper" (env: SWAP_MODEL)
-SWAP_MODEL = os.environ.get("SWAP_MODEL", "hyperswap").lower()
+SWAP_MODEL = os.environ.get("SWAP_MODEL", "inswapper").lower()
 if SWAP_MODEL not in ("inswapper", "hyperswap"):
     raise ValueError(f"Invalid SWAP_MODEL: '{SWAP_MODEL}'. Must be 'inswapper' or 'hyperswap'")
+
+# GFPGAN face restoration model
+GFPGAN_MODEL_PATH = MODELS_DIR / "GFPGANv1.4.pth"
+GFPGAN_MODEL_URL = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.4/GFPGANv1.4.pth"
+FACE_RESTORE = os.environ.get("FACE_RESTORE", "true").lower() == "true"
 
 # =============================================================================
 # Face Detection Settings
