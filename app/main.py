@@ -142,6 +142,15 @@ async def bulk_analysis():
     return {"error": "Bulk analysis page not found"}
 
 
+@app.get("/upscale")
+async def upscale_lab():
+    """Serve the upscale comparison lab page."""
+    upscale_path = static_dir / "upscale.html"
+    if upscale_path.exists():
+        return FileResponse(str(upscale_path))
+    return {"error": "Upscale lab page not found"}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

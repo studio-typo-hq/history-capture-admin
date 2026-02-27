@@ -36,6 +36,10 @@ INSIGHTFACE_MODEL_DIR = MODELS_DIR / "insightface"
 INSWAPPER_MODEL_PATH = MODELS_DIR / "inswapper_128.onnx"
 HYPERSWAP_MODEL_PATH = MODELS_DIR / "hyperswap_1c_256.onnx"
 
+# Upscaler models
+UPSCALER_MODELS_DIR = MODELS_DIR / "upscalers"
+UPSCALE_RESULTS_DIR = BASE_DIR / "output" / "upscale_results"
+
 # Swap model selection: "hyperswap" or "inswapper" (env: SWAP_MODEL)
 SWAP_MODEL = os.environ.get("SWAP_MODEL", "hyperswap").lower()
 if SWAP_MODEL not in ("inswapper", "hyperswap"):

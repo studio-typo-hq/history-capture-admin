@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upscale Lab — Face Swap</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        .header {
+            height: 56px;
+            padding: 0 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #222;
+            background: #161616;
+        }
+        .header h1 { font-size: 1.1rem; font-weight: 600; color: #fff; }
+        .header-links { display: flex; gap: 16px; align-items: center; }
+        .header-links a { color: #777; text-decoration: none; font-size: 0.8rem; transition: color 0.2s; }
+        .header-links a:hover { color: #fff; }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 32px; }
+
+        /* Upload Section */
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 48px 32px;
+        }
+        .upload-section h2 { font-size: 1.5rem; font-weight: 300; color: #ccc; }
+        .upload-section p { font-size: 0.85rem; color: #666; max-width: 500px; text-align: center; line-height: 1.6; }
+
+        .upload-area {
+            width: 100%;
+            max-width: 500px;
+            height: 240px;
+            border: 2px dashed #333;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #1a1a1a;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-area:hover, .upload-area.dragover { border-color: #555; background: #1e1e1e; }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 3rem; color: #444; margin-bottom: 8px; }
+        .upload-text { color: #888; font-size: 0.95rem; font-weight: 500; }
+        .upload-hint { color: #555; font-size: 0.75rem; margin-top: 6px; }
+        .upload-preview {
+            max-width: 100%; max-height: 100%; width: auto; height: auto;
+            object-fit: contain; border-radius: 12px;
+        }
+
+        .run-btn {
+            padding: 14px 48px;
+            background: linear-gradient(135deg, #2a6df4, #1a4fd4);
+            border: none;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            letter-spacing: 0.5px;
+        }
+        .run-btn:hover:not(:disabled) { background: linear-gradient(135deg, #3a7df4, #2a5fd4); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(42, 109, 244, 0.3); }
+        .run-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Model Selection */
+        .model-chips {
+            display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+            max-width: 700px;
+        }
+        .model-chip {
+            padding: 6px 14px;
+            border: 1px solid #333;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #1a1a1a;
+            color: #888;
+            user-select: none;
+        }
+        .model-chip.selected { border-color: #2a6df4; color: #fff; background: rgba(42, 109, 244, 0.15); }
+        .model-chip:hover { border-color: #555; color: #ccc; }
+        .model-chip .chip-scale { font-size: 0.6rem; color: #555; margin-left: 4px; }
+        .model-chip.selected .chip-scale { color: #6b9df4; }
+
+        /* Mode Selection */
+        .mode-selector {
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+        }
+        .mode-selector-label { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 1px; }
+        .mode-chips { display: flex; gap: 8px; }
+        .mode-chip {
+            padding: 8px 20px;
+            border: 1px solid #333;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #1a1a1a;
+            color: #888;
+            user-select: none;
+        }
+        .mode-chip.selected { border-color: #1db889; color: #fff; background: rgba(29, 184, 137, 0.15); }
+        .mode-chip:hover { border-color: #555; color: #ccc; }
+
+        /* Progress */
+        .progress-section {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 40px 0;
+        }
+        .progress-section.show { display: flex; }
+        .progress-bar-outer {
+            width: 100%; max-width: 500px; height: 6px;
+            background: #222; border-radius: 3px; overflow: hidden;
+        }
+        .progress-bar-inner {
+            height: 100%; width: 30%;
+            background: linear-gradient(90deg, #2a6df4, #6b9df4);
+            border-radius: 3px;
+            animation: indeterminate 1.5s ease-in-out infinite;
+        }
+        @keyframes indeterminate {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+        .progress-text { font-size: 0.85rem; color: #888; }
+        .progress-model { font-size: 0.75rem; color: #555; }
+
+        /* Results Matrix */
+        .results-section { display: none; padding-top: 20px; }
+        .results-section.show { display: block; }
+
+        .results-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #222;
+        }
+        .results-header h2 { font-size: 1.3rem; font-weight: 500; }
+        .results-meta { font-size: 0.75rem; color: #666; }
+
+        .matrix-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .matrix-table th {
+            padding: 12px 16px;
+            text-align: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #666;
+            border-bottom: 1px solid #222;
+            position: sticky;
+            top: 0;
+            background: #0f0f0f;
+            z-index: 10;
+        }
+        .matrix-table td {
+            padding: 12px;
+            text-align: center;
+            vertical-align: top;
+            border-bottom: 1px solid #1a1a1a;
+        }
+        .matrix-table tr:hover td { background: #141414; }
+
+        .model-label {
+            text-align: left !important;
+            padding-left: 0 !important;
+        }
+        .model-name { font-weight: 600; font-size: 0.9rem; color: #ddd; }
+        .model-meta { font-size: 0.65rem; color: #555; margin-top: 4px; }
+        .model-desc { font-size: 0.65rem; color: #444; margin-top: 2px; max-width: 180px; }
+
+        .result-cell { position: relative; cursor: pointer; }
+        .result-cell img {
+            width: 280px; height: auto;
+            border-radius: 8px;
+            border: 1px solid #222;
+            transition: all 0.3s;
+            display: block;
+            margin: 0 auto;
+        }
+        .result-cell img:hover {
+            border-color: #444;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            transform: scale(1.02);
+        }
+        .result-time {
+            font-size: 0.65rem; color: #555; margin-top: 6px;
+        }
+        .result-error {
+            padding: 20px; color: #c44; font-size: 0.75rem;
+            background: rgba(204, 68, 68, 0.08); border-radius: 8px;
+            width: 280px; margin: 0 auto;
+        }
+        .hires-link {
+            font-size: 0.6rem; color: #2a6df4; text-decoration: none;
+            display: inline-block; margin-top: 4px; transition: color 0.2s;
+        }
+        .hires-link:hover { color: #6b9df4; }
+
+        /* Lightbox */
+        .lightbox {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.95); z-index: 2000;
+            align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+        .lightbox.show { display: flex; }
+        .lightbox img {
+            max-width: 95%; max-height: 95%;
+            object-fit: contain; border-radius: 8px;
+        }
+        .lightbox-close {
+            position: absolute; top: 20px; right: 28px;
+            color: #fff; font-size: 2rem; cursor: pointer;
+            opacity: 0.6; transition: opacity 0.2s;
+        }
+        .lightbox-close:hover { opacity: 1; }
+        .lightbox-label {
+            position: absolute; bottom: 24px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7); padding: 8px 20px;
+            border-radius: 8px; font-size: 0.8rem; color: #ccc;
+        }
+
+        /* Original image */
+        .original-badge {
+            display: inline-block; padding: 2px 8px;
+            background: #222; border-radius: 4px;
+            font-size: 0.6rem; color: #888;
+            margin-top: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .result-cell img { width: 180px; }
+            .container { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>⚡ Upscale Lab</h1>
+        <div class="header-links">
+            <a href="/">Face Swap</a>
+            <a href="/admin">Admin</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Upload Section -->
+        <div class="upload-section" id="upload-section">
+            <h2>Upscaler Comparison Matrix</h2>
+            <p>Upload an already face-swapped image. The system will run 7 upscaler models in 2 modes
+               (face-only enhancement & full image upscale) and display the results in a comparison grid.</p>
+
+            <div class="upload-area" id="upload-area"
+                 onclick="document.getElementById('file-input').click()"
+                 ondragover="event.preventDefault(); this.classList.add('dragover')"
+                 ondragleave="this.classList.remove('dragover')"
+                 ondrop="handleDrop(event)">
+                <input type="file" id="file-input" accept="image/*" onchange="handleUpload(event)">
+                <div id="upload-placeholder">
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Drop your face-swapped image here</div>
+                    <div class="upload-hint">or click to browse — JPG, PNG, WEBP</div>
+                </div>
+                <img id="upload-preview" class="upload-preview" style="display:none">
+            </div>
+
+            <div class="model-chips" id="model-chips"></div>
+
+            <div class="mode-selector">
+                <div class="mode-selector-label">Upscale Mode</div>
+                <div class="mode-chips">
+                    <div class="mode-chip" data-mode="face_only" onclick="selectMode('face_only')">Face Only</div>
+                    <div class="mode-chip selected" data-mode="both" onclick="selectMode('both')">Both</div>
+                    <div class="mode-chip" data-mode="full_image" onclick="selectMode('full_image')">Full Image</div>
+                </div>
+            </div>
+
+            <button class="run-btn" id="run-btn" onclick="runExperiment()" disabled>
+                Run Upscale Experiment
+            </button>
+        </div>
+
+        <!-- Progress Section -->
+        <div class="progress-section" id="progress-section">
+            <div class="progress-bar-outer">
+                <div class="progress-bar-inner"></div>
+            </div>
+            <div class="progress-text" id="progress-text">Processing… this may take several minutes</div>
+            <div class="progress-model" id="progress-model">Downloading models & running inference</div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-section" id="results-section">
+            <div class="results-header">
+                <h2>Results</h2>
+                <div class="results-meta" id="results-meta"></div>
+            </div>
+
+            <table class="matrix-table">
+                <thead id="results-head"></thead>
+                <tbody id="results-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <span class="lightbox-close">&times;</span>
+        <img id="lightbox-img" src="">
+        <div class="lightbox-label" id="lightbox-label"></div>
+    </div>
+
+    <script>
+        let uploadedFile = null;
+        let selectedModels = new Set();
+        let selectedMode = 'both';
+        let allModels = [];
+        let sessionId = null;
+
+        document.addEventListener('DOMContentLoaded', loadModels);
+
+        async function loadModels() {
+            try {
+                const res = await fetch('/api/upscale/models');
+                allModels = await res.json();
+                renderModelChips();
+                allModels.forEach(m => selectedModels.add(m.name));
+                updateChips();
+            } catch (e) {
+                console.error('Failed to load models:', e);
+            }
+        }
+
+        function renderModelChips() {
+            const container = document.getElementById('model-chips');
+            container.innerHTML = allModels.map(m => `
+                <div class="model-chip selected" data-name="${m.name}" onclick="toggleModel('${m.name}')">
+                    ${m.display_name}
+                    <span class="chip-scale">${m.scale}x</span>
+                </div>
+            `).join('');
+        }
+
+        function toggleModel(name) {
+            if (selectedModels.has(name)) selectedModels.delete(name);
+            else selectedModels.add(name);
+            updateChips();
+        }
+
+        function selectMode(mode) {
+            selectedMode = mode;
+            document.querySelectorAll('.mode-chip').forEach(chip => {
+                chip.classList.toggle('selected', chip.dataset.mode === mode);
+            });
+        }
+
+        function updateChips() {
+            document.querySelectorAll('.model-chip').forEach(chip => {
+                const name = chip.dataset.name;
+                chip.classList.toggle('selected', selectedModels.has(name));
+            });
+        }
+
+        function handleUpload(e) {
+            const file = e.target.files[0];
+            if (file) setFile(file);
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) setFile(file);
+        }
+
+        function setFile(file) {
+            uploadedFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('upload-preview').src = e.target.result;
+                document.getElementById('upload-preview').style.display = 'block';
+                document.getElementById('upload-placeholder').style.display = 'none';
+                document.getElementById('run-btn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function runExperiment() {
+            if (!uploadedFile || selectedModels.size === 0) return;
+
+            const runBtn = document.getElementById('run-btn');
+            const progressSection = document.getElementById('progress-section');
+            const resultsSection = document.getElementById('results-section');
+
+            runBtn.disabled = true;
+            runBtn.textContent = 'Running...';
+            progressSection.classList.add('show');
+            resultsSection.classList.remove('show');
+
+            const modeLabel = selectedMode === 'both' ? '2 modes' : (selectedMode === 'face_only' ? 'face only' : 'full image');
+            document.getElementById('progress-text').textContent = 'Processing… this may take several minutes';
+            document.getElementById('progress-model').textContent = `Running ${selectedModels.size} models × ${modeLabel}`;
+
+            const formData = new FormData();
+            formData.append('image', uploadedFile);
+            formData.append('models', JSON.stringify([...selectedModels]));
+            formData.append('mode', selectedMode);
+
+            try {
+                const res = await fetch('/api/upscale/run', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Experiment failed');
+                }
+
+                const data = await res.json();
+                sessionId = data.session_id;
+                renderResults(data);
+
+                progressSection.classList.remove('show');
+                resultsSection.classList.add('show');
+
+            } catch (e) {
+                alert('Error: ' + e.message);
+                progressSection.classList.remove('show');
+            } finally {
+                runBtn.disabled = false;
+                runBtn.textContent = 'Run Upscale Experiment';
+            }
+        }
+
+        function renderResults(data) {
+            const head = document.getElementById('results-head');
+            const body = document.getElementById('results-body');
+            head.innerHTML = '';
+            body.innerHTML = '';
+
+            const mode = data.mode || 'both';
+            const showA = mode === 'face_only' || mode === 'both';
+            const showB = mode === 'full_image' || mode === 'both';
+
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = `<th style="text-align:left; width: 200px;">Model</th><th>Original</th>`;
+            if (showA) headerRow.innerHTML += `<th>Mode A — Face Only</th>`;
+            if (showB) headerRow.innerHTML += `<th>Mode B — Full Image</th>`;
+            head.appendChild(headerRow);
+
+            const baseUrl = `/api/upscale/results/${data.session_id}`;
+            const models = data.models;
+            const modelNames = Object.keys(models);
+
+            let totalTime = 0;
+            const modesRun = (showA && showB) ? 2 : 1;
+
+            modelNames.forEach((name, idx) => {
+                const m = models[name];
+                const row = document.createElement('tr');
+
+                const labelCell = document.createElement('td');
+                labelCell.className = 'model-label';
+                labelCell.innerHTML = `
+                    <div class="model-name">${m.display_name}</div>
+                    <div class="model-meta">${m.architecture} · ${m.scale}x · ${m.category}</div>
+                    <div class="model-desc">${m.description}</div>
+                `;
+                row.appendChild(labelCell);
+
+                const origCell = document.createElement('td');
+                origCell.className = 'result-cell';
+                const useFaceRegion = showA && data.face_region;
+                const origSrc = useFaceRegion ? `${baseUrl}/${data.face_region}` : `${baseUrl}/${data.original}`;
+                const origLabel = useFaceRegion ? 'Original (face region highlighted)' : 'Original';
+                origCell.innerHTML = `
+                    <img src="${origSrc}" alt="${origLabel}"
+                         onclick="openLightbox('${origSrc}', '${origLabel}')">
+                    <div class="original-badge">${data.original_size.width}×${data.original_size.height}</div>
+                `;
+                row.appendChild(origCell);
+
+                if (showA) {
+                    const modeACell = document.createElement('td');
+                    modeACell.className = 'result-cell';
+                    if (m.mode_a && m.mode_a.filename) {
+                        totalTime += m.mode_a.time_seconds || 0;
+                        modeACell.innerHTML = `
+                            <img src="${baseUrl}/${m.mode_a.filename}" alt="${m.display_name} Face Only"
+                                 onclick="openLightbox('${baseUrl}/${m.mode_a.filename}', '${m.display_name} — Face Only')">
+                            <div class="result-time">${m.mode_a.time_seconds}s</div>
+                        `;
+                    } else {
+                        const err = m.mode_a ? m.mode_a.error : 'Not run';
+                        totalTime += (m.mode_a && m.mode_a.time_seconds) || 0;
+                        modeACell.innerHTML = `<div class="result-error">⚠ ${err}</div>`;
+                    }
+                    row.appendChild(modeACell);
+                }
+
+                if (showB) {
+                    const modeBCell = document.createElement('td');
+                    modeBCell.className = 'result-cell';
+                    if (m.mode_b && m.mode_b.filename) {
+                        totalTime += m.mode_b.time_seconds || 0;
+                        const hiresLink = m.mode_b.filename_hires
+                            ? `<a class="hires-link" href="${baseUrl}/${m.mode_b.filename_hires}" target="_blank">
+                                 View full ${m.mode_b.hires_size.width}×${m.mode_b.hires_size.height} ↗
+                               </a>`
+                            : '';
+                        modeBCell.innerHTML = `
+                            <img src="${baseUrl}/${m.mode_b.filename}" alt="${m.display_name} Full Image"
+                                 onclick="openLightbox('${baseUrl}/${m.mode_b.filename}', '${m.display_name} — Full Image')">
+                            <div class="result-time">${m.mode_b.time_seconds}s</div>
+                            ${hiresLink}
+                        `;
+                    } else {
+                        const err = m.mode_b ? m.mode_b.error : 'Not run';
+                        totalTime += (m.mode_b && m.mode_b.time_seconds) || 0;
+                        modeBCell.innerHTML = `<div class="result-error">⚠ ${err}</div>`;
+                    }
+                    row.appendChild(modeBCell);
+                }
+
+                body.appendChild(row);
+            });
+
+            const modeText = modesRun === 2 ? '2 modes' : (showA ? 'face only' : 'full image');
+            document.getElementById('results-meta').textContent =
+                `${modelNames.length} models × ${modeText} · Total: ${totalTime.toFixed(1)}s`;
+        }
+
+        function openLightbox(src, label) {
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox-label').textContent = label;
+            document.getElementById('lightbox').classList.add('show');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('show');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+    </script>
+</body>
+</html>

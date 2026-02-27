@@ -16,9 +16,12 @@ import io
 import os
 from typing import Optional, List
 from datetime import datetime
+import json
+import uuid
+import asyncio
 
 from fastapi import APIRouter, File, UploadFile, Form, HTTPException, Query, Body
-from fastapi.responses import Response, JSONResponse, StreamingResponse
+from fastapi.responses import Response, JSONResponse, StreamingResponse, FileResponse
 
 from .schemas import (
     AnalysisResponse, SwapResponse, PipelineResponse, HealthResponse, StatsResponse,
@@ -964,6 +967,77 @@ async def export_data():
             "Content-Disposition": f'attachment; filename="{filename}"'
         }
     )
+
+
+# ============ Upscale Endpoints ============
+
+@router.get("/api/upscale/models")
+async def list_upscale_models():
+    """List available upscaler models and their download status."""
+    from ..upscale.upscaler import get_available_models
+    return get_available_models()
+
+
+@router.post("/api/upscale/run")
+async def run_upscale_experiment_endpoint(
+    image: UploadFile = File(..., description="Face-swapped image to upscale"),
+    models: str = Form(..., description="JSON array of model names to run"),
+    mode: str = Form("both", description="Upscale mode: 'face_only', 'full_image', or 'both'"),
+):
+    """
+    Run upscale experiment on an image across selected models.
+
+    Runs each model in two modes:
+    - Mode A (face_only): Crop face, upscale, downscale back, blend with feathered mask
+    - Mode B (full_image): Upscale entire image, smooth face boundary, also save hi-res
+
+    Returns JSON with result filenames, timings, and metadata per model.
+    """
+    import cv2
+    import numpy as np
+    from ..upscale.upscaler import run_upscale_experiment
+
+    image_bytes = await image.read()
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="Could not decode image")
+
+    try:
+        model_names = json.loads(models)
+    except (json.JSONDecodeError, TypeError):
+        raise HTTPException(status_code=400, detail="Invalid models JSON")
+
+    if not isinstance(model_names, list) or len(model_names) == 0:
+        raise HTTPException(status_code=400, detail="models must be a non-empty JSON array of model name strings")
+
+    if mode not in ("face_only", "full_image", "both"):
+        raise HTTPException(status_code=400, detail="mode must be 'face_only', 'full_image', or 'both'")
+
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8]
+
+    results = await asyncio.to_thread(run_upscale_experiment, img, session_id, model_names, mode)
+
+    return JSONResponse(results)
+
+
+@router.get("/api/upscale/results/{session_id}/{filename}")
+async def get_upscale_result(session_id: str, filename: str):
+    """Serve a result image from an upscale experiment session."""
+    from ..config import UPSCALE_RESULTS_DIR
+
+    file_path = UPSCALE_RESULTS_DIR / session_id / filename
+
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Result file not found")
+
+    try:
+        file_path.resolve().relative_to(UPSCALE_RESULTS_DIR.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Invalid path")
+
+    return FileResponse(str(file_path), media_type="image/png")
 
 
 @router.post("/swap/with-analysis")
