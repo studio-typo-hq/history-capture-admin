@@ -123,4 +123,4 @@ jobs:
         run: |
           aws s3 cp ${{ matrix.asset_name }} s3://reviewer-arc/builds/FaceSwapUnified/${{ steps.slug.outputs.sha }}/${{ matrix.asset_name }}
           echo "✅ Uploaded to S3"
-          echo "📥 Download: https://reviewer-arc.s3.amazonaws.com/builds/FaceSwapUnified/${{ steps.slug.outputs.sha }}/${{ matrix.asset_name }}"
+          echo "📥 Download JI: https://reviewer-arc.s3.amazonaws.com/builds/FaceSwapUnified/${{ steps.slug.outputs.sha }}/${{ matrix.asset_name }}"
