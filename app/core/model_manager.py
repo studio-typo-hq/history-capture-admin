@@ -97,6 +97,29 @@ try:
     _make_fake_package('gfpgan')
 
     from gfpgan.utils import GFPGANer
+
+    # Patch facexlib's load_file_from_url to check bundled weights in PyInstaller
+    # builds first, avoiding SSL download errors on Windows.
+    import facexlib.utils.misc as _fxl_misc
+    _original_fxl_load = _fxl_misc.load_file_from_url
+
+    def _patched_load_file_from_url(url, model_dir=None, progress=True, file_name=None, save_dir=None):
+        if hasattr(sys, '_MEIPASS'):
+            from urllib.parse import urlparse
+            parts = urlparse(url)
+            filename = os.path.basename(parts.path)
+            if file_name is not None:
+                filename = file_name
+            search_dir = save_dir or model_dir or ''
+            bundled = os.path.join(sys._MEIPASS, search_dir, filename)
+            if os.path.exists(bundled):
+                return bundled
+        return _original_fxl_load(url, model_dir=model_dir, progress=progress, file_name=file_name, save_dir=save_dir)
+
+    _fxl_misc.load_file_from_url = _patched_load_file_from_url
+    import facexlib.utils
+    facexlib.utils.load_file_from_url = _patched_load_file_from_url
+
     GFPGAN_AVAILABLE = True
 except (ImportError, Exception) as e:
     print(f'GFPGAN not available: {e}')

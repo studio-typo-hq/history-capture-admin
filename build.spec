@@ -64,6 +64,11 @@ gfpgan_model = os.path.join(project_root, "models", "GFPGANv1.4.pth")
 if os.path.exists(gfpgan_model):
     datas.append((gfpgan_model, 'models'))
 
+# Add facexlib weights (detection + parsing models used by GFPGAN)
+facexlib_weights = os.path.join(project_root, 'gfpgan', 'weights')
+if os.path.exists(facexlib_weights):
+    datas.append((facexlib_weights, os.path.join('gfpgan', 'weights')))
+
 a = Analysis(
     ['main.py'],
     pathex=[str(project_root)],
