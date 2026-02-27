@@ -96,10 +96,10 @@ try:
             del sys.modules[_key]
     _make_fake_package('gfpgan')
 
-    from gfpgan.utils import GFPGANer
-
     # Patch facexlib's load_file_from_url to check bundled weights in PyInstaller
     # builds first, avoiding SSL download errors on Windows.
+    # MUST happen BEFORE importing gfpgan.utils, because that triggers
+    # facexlib.detection to capture a local ref via `from facexlib.utils import load_file_from_url`.
     import facexlib.utils.misc as _fxl_misc
     _original_fxl_load = _fxl_misc.load_file_from_url
 
@@ -119,6 +119,15 @@ try:
     _fxl_misc.load_file_from_url = _patched_load_file_from_url
     import facexlib.utils
     facexlib.utils.load_file_from_url = _patched_load_file_from_url
+
+    from gfpgan.utils import GFPGANer
+
+    # Belt-and-suspenders: also patch local references that facexlib.detection
+    # and facexlib.parsing captured via `from facexlib.utils import load_file_from_url`.
+    import facexlib.detection
+    facexlib.detection.load_file_from_url = _patched_load_file_from_url
+    import facexlib.parsing
+    facexlib.parsing.load_file_from_url = _patched_load_file_from_url
 
     GFPGAN_AVAILABLE = True
 except (ImportError, Exception) as e:
