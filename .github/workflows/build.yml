@@ -114,15 +114,13 @@ jobs:
         shell: bash
         run: echo "sha=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
 
-      - name: Upload to Release
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: build-${{ steps.slug.outputs.sha }}
-          name: Build ${{ steps.slug.outputs.sha }}
-          body: |
-            Automated build from commit ${{ github.sha }}
-          files: ${{ matrix.asset_name }}
-          draft: false
-          prerelease: false
+      - name: Upload to S3
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
+        run: |
+          aws s3 cp ${{ matrix.asset_name }} s3://reviewer-arc/builds/FaceSwapUnified/${{ steps.slug.outputs.sha }}/${{ matrix.asset_name }}
+          echo "✅ Uploaded to S3"
+          echo "📥 Download: https://reviewer-arc.s3.amazonaws.com/builds/FaceSwapUnified/${{ steps.slug.outputs.sha }}/${{ matrix.asset_name }}"
