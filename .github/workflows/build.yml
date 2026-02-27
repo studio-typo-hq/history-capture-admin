@@ -77,8 +77,14 @@ jobs:
 
       - name: Download CelebA facial attributes model
         shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
         run: |
-          python scripts/download_model.py
+          mkdir -p models/facial_attributes/model_face_net_files/variables
+          aws s3 cp s3://reviewer-arc/models/facial_attributes/ models/facial_attributes/ --recursive
+          echo "Downloaded facial attributes models from S3"
 
       - name: Download InsightFace buffalo_l models
         shell: bash
