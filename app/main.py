@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from .api.routes import router
+from .api.exhibition_routes import router as exhibition_router
 from .config import HOST, PORT, DEBUG
 from pathlib import Path
 
@@ -90,6 +91,7 @@ app.add_middleware(
 
 # Include API routes
 app.include_router(router)
+app.include_router(exhibition_router)
 
 # Static files for web interface
 static_dir = Path(__file__).parent / "static"
@@ -131,6 +133,15 @@ async def admin_config():
     if config_path.exists():
         return FileResponse(str(config_path))
     return {"error": "Config page not found"}
+
+
+@app.get("/exhibition")
+async def exhibition_page():
+    """Serve the exhibition display page."""
+    path = static_dir / "exhibition.html"
+    if path.exists():
+        return FileResponse(str(path))
+    return {"error": "Exhibition page not found"}
 
 
 @app.get("/bulk")

@@ -54,3 +54,5 @@ saved_model/
 
 # Testing folder (multi-face analysis scripts and results)
 testing/
+results/
+latest-results/

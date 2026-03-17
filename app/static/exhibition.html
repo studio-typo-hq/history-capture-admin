@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exhibition</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: none;
+  }
+
+  /* ── Screens ─────────────────────────────── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.4s ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ── Idle / Carousel ─────────────────────── */
+  #idle-screen { background: #1a1a1a; }
+
+  .waiting-text {
+    text-align: center;
+  }
+  .waiting-text h1 {
+    font-size: 5vw;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+  }
+  .waiting-text p {
+    font-size: 1.8vw;
+    color: #999;
+    margin-top: 1vh;
+  }
+
+  .carousel-container {
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+  .carousel-slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .carousel-slide.active {
+    opacity: 1;
+  }
+  .carousel-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Dot indicators */
+  .carousel-dots {
+    position: absolute;
+    bottom: 3vh;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+  }
+  .carousel-dots .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #555;
+    transition: background 0.3s, transform 0.3s;
+  }
+  .carousel-dots .dot.active {
+    background: #fff;
+    transform: scale(1.3);
+  }
+
+  /* ── Countdown ───────────────────────────── */
+  #countdown-screen { background: #141414; }
+
+  .countdown-ring {
+    position: relative;
+    width: 220px;
+    height: 220px;
+  }
+  .countdown-ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .countdown-ring .bg-circle {
+    fill: none;
+    stroke: #333;
+    stroke-width: 6;
+  }
+  .countdown-ring .progress-circle {
+    fill: none;
+    stroke: #00c864;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 628;
+    stroke-dashoffset: 628;
+    transition: stroke-dashoffset 1s linear;
+  }
+  .countdown-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 80px;
+    font-weight: 900;
+  }
+
+  /* ── Processing ──────────────────────────── */
+  #processing-screen { background: #141414; }
+
+  .spinner {
+    width: 80px;
+    height: 80px;
+    position: relative;
+  }
+  .spinner-dot {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffcc00;
+    animation: spinnerFade 1.2s linear infinite;
+  }
+  @keyframes spinnerFade {
+    0%, 100% { opacity: 0.15; }
+    50% { opacity: 1; }
+  }
+
+  .processing-text {
+    margin-top: 30px;
+    font-size: 1.5vw;
+    color: #ccc;
+  }
+
+  /* ── Result ──────────────────────────────── */
+  #result-screen { background: #000; }
+  #result-screen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* ── Debug bar (bottom) ──────────────────── */
+  .debug-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0,0,0,0.7);
+    color: #0f0;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 4px 12px;
+    display: none;
+    z-index: 999;
+  }
+  .debug-bar.visible { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Idle screen -->
+<div id="idle-screen" class="screen active">
+  <div class="waiting-text" id="waiting-text">
+    <h1>FACE SWAP</h1>
+    <p>Waiting for button press...</p>
+  </div>
+  <div class="carousel-container" id="carousel" style="display:none;">
+    <div class="carousel-dots" id="carousel-dots"></div>
+  </div>
+</div>
+
+<!-- Countdown screen -->
+<div id="countdown-screen" class="screen">
+  <div style="text-align:center;">
+    <div class="countdown-ring">
+      <svg viewBox="0 0 220 220">
+        <circle class="bg-circle" cx="110" cy="110" r="100"/>
+        <circle class="progress-circle" id="countdown-progress" cx="110" cy="110" r="100"/>
+      </svg>
+      <div class="countdown-number" id="countdown-number">5</div>
+    </div>
+  </div>
+</div>
+
+<!-- Processing screen -->
+<div id="processing-screen" class="screen">
+  <div style="text-align:center;">
+    <div class="spinner" id="spinner"></div>
+    <div class="processing-text">Generating<span id="processing-dots"></span></div>
+  </div>
+</div>
+
+<!-- Result screen -->
+<div id="result-screen" class="screen">
+  <img id="result-image" src="" alt="Result"/>
+</div>
+
+<div class="debug-bar" id="debug-bar">state: idle | ws: disconnected</div>
+
+<script>
+(function() {
+  // ── Elements ────────────────────────────────
+  const screens = {
+    idle: document.getElementById('idle-screen'),
+    countdown: document.getElementById('countdown-screen'),
+    processing: document.getElementById('processing-screen'),
+    result: document.getElementById('result-screen'),
+  };
+  const waitingText = document.getElementById('waiting-text');
+  const carouselEl = document.getElementById('carousel');
+  const carouselDots = document.getElementById('carousel-dots');
+  const countdownNumber = document.getElementById('countdown-number');
+  const countdownProgress = document.getElementById('countdown-progress');
+  const resultImage = document.getElementById('result-image');
+  const debugBar = document.getElementById('debug-bar');
+
+  let currentState = 'idle';
+  let ws = null;
+  let carouselData = [];
+  let carouselIndex = 0;
+  let carouselTimer = null;
+  let countdownTimer = null;
+  let dotsTimer = null;
+
+  const SLIDE_INTERVAL = 3000; // ms
+  const COUNTDOWN_SECS = 5;
+
+  // ── Show / hide screens ─────────────────────
+  function showScreen(name) {
+    Object.entries(screens).forEach(([k, el]) => {
+      el.classList.toggle('active', k === name);
+    });
+    currentState = name;
+    updateDebug();
+  }
+
+  function updateDebug() {
+    debugBar.textContent = `state: ${currentState} | ws: ${ws && ws.readyState === 1 ? 'connected' : 'disconnected'} | carousel: ${carouselData.length} imgs`;
+  }
+
+  // ── Carousel ────────────────────────────────
+  function buildCarousel(items) {
+    carouselData = items || [];
+    // Remove old slides
+    carouselEl.querySelectorAll('.carousel-slide').forEach(el => el.remove());
+    carouselDots.innerHTML = '';
+
+    if (carouselData.length === 0) {
+      waitingText.style.display = '';
+      carouselEl.style.display = 'none';
+      stopCarousel();
+      return;
+    }
+
+    waitingText.style.display = 'none';
+    carouselEl.style.display = '';
+
+    carouselData.forEach((item, i) => {
+      const slide = document.createElement('div');
+      slide.className = 'carousel-slide' + (i === 0 ? ' active' : '');
+      slide.innerHTML = `<img src="data:image/png;base64,${item.image}" alt="${item.name}"/>`;
+      carouselEl.insertBefore(slide, carouselDots);
+
+      const dot = document.createElement('div');
+      dot.className = 'dot' + (i === 0 ? ' active' : '');
+      carouselDots.appendChild(dot);
+    });
+
+    carouselIndex = 0;
+    startCarousel();
+  }
+
+  function startCarousel() {
+    stopCarousel();
+    if (carouselData.length <= 1) return;
+    carouselTimer = setInterval(nextSlide, SLIDE_INTERVAL);
+  }
+
+  function stopCarousel() {
+    if (carouselTimer) { clearInterval(carouselTimer); carouselTimer = null; }
+  }
+
+  function nextSlide() {
+    const slides = carouselEl.querySelectorAll('.carousel-slide');
+    const dots = carouselDots.querySelectorAll('.dot');
+    if (slides.length === 0) return;
+
+    slides[carouselIndex].classList.remove('active');
+    dots[carouselIndex].classList.remove('active');
+    carouselIndex = (carouselIndex + 1) % slides.length;
+    slides[carouselIndex].classList.add('active');
+    dots[carouselIndex].classList.add('active');
+  }
+
+  // ── Countdown ───────────────────────────────
+  function startCountdown() {
+    let count = COUNTDOWN_SECS;
+    countdownNumber.textContent = count;
+    countdownProgress.style.strokeDashoffset = '628';
+
+    // Animate progress
+    let elapsed = 0;
+    const circumference = 628;
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+      elapsed += 100;
+      const frac = elapsed / (COUNTDOWN_SECS * 1000);
+      countdownProgress.style.strokeDashoffset = String(circumference * (1 - frac));
+
+      const newCount = Math.max(0, COUNTDOWN_SECS - Math.floor(elapsed / 1000));
+      if (newCount !== count) {
+        count = newCount;
+        countdownNumber.textContent = count > 0 ? count : '!';
+      }
+
+      if (frac >= 1) clearInterval(countdownTimer);
+    }, 100);
+  }
+
+  // ── Processing dots ─────────────────────────
+  function startDots() {
+    const el = document.getElementById('processing-dots');
+    let n = 0;
+    clearInterval(dotsTimer);
+    dotsTimer = setInterval(() => {
+      n = (n + 1) % 4;
+      el.textContent = '.'.repeat(n);
+    }, 400);
+  }
+  function stopDots() {
+    clearInterval(dotsTimer);
+  }
+
+  // ── Build spinner dots ──────────────────────
+  (function buildSpinner() {
+    const spinner = document.getElementById('spinner');
+    for (let i = 0; i < 8; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'spinner-dot';
+      const angle = (2 * Math.PI * i) / 8;
+      const x = 33 + 30 * Math.cos(angle);
+      const y = 33 + 30 * Math.sin(angle);
+      dot.style.left = x + 'px';
+      dot.style.top = y + 'px';
+      dot.style.animationDelay = (i * 0.15) + 's';
+      dot.style.opacity = (i + 1) / 8;
+      spinner.appendChild(dot);
+    }
+  })();
+
+  // ── WebSocket ───────────────────────────────
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/exhibition/ws`);
+
+    ws.onopen = () => {
+      console.log('Exhibition WS connected');
+      updateDebug();
+    };
+
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'state') handleState(msg);
+    };
+
+    ws.onclose = () => {
+      console.log('Exhibition WS disconnected, reconnecting...');
+      updateDebug();
+      setTimeout(connect, 2000);
+    };
+
+    ws.onerror = () => ws.close();
+  }
+
+  function handleState(msg) {
+    const state = msg.state;
+    console.log('State:', state);
+
+    if (state === 'idle') {
+      showScreen('idle');
+      stopDots();
+      if (msg.carousel) buildCarousel(msg.carousel);
+    }
+    else if (state === 'countdown') {
+      showScreen('countdown');
+      stopCarousel();
+      startCountdown();
+    }
+    else if (state === 'processing') {
+      showScreen('processing');
+      startDots();
+    }
+    else if (state === 'result') {
+      stopDots();
+      if (msg.image) {
+        resultImage.src = 'data:image/png;base64,' + msg.image;
+      }
+      showScreen('result');
+    }
+  }
+
+  // ── Keyboard shortcut (s = simulate start) ──
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 's' && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ action: 'start' }));
+    }
+    if (e.key === 'd') {
+      debugBar.classList.toggle('visible');
+    }
+  });
+
+  // ── Init ────────────────────────────────────
+  connect();
+})();
+</script>
+</body>
+</html>

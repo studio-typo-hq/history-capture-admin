@@ -271,16 +271,17 @@ class FaceSwapper:
         source_faces_sorted = sorted(source_faces, key=get_face_area, reverse=True)
         source_face = source_faces_sorted[0]
 
+        target_faces_sorted = sorted(target_faces, key=get_face_area, reverse=True)
+        target_face = target_faces_sorted[0]
+
         result = target_image.copy()
 
         if model_type == "inswapper":
-            for target_face in target_faces:
-                result = face_swapper.get(result, target_face, source_face, paste_back=True)
+            result = face_swapper.get(result, target_face, source_face, paste_back=True)
         else:
             source_embedding = get_normed_embedding(source_face).reshape(1, -1).astype(np.float32)
             mask = create_face_mask()
-            for target_face in target_faces:
-                result = self._run_hyperswap(face_swapper, source_embedding, target_face, result, mask)
+            result = self._run_hyperswap(face_swapper, source_embedding, target_face, result, mask)
 
         # Face restoration with GFPGAN
         should_restore = face_restore if face_restore is not None else FACE_RESTORE

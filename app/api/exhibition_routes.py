@@ -1,0 +1,324 @@
+"""
+Exhibition mode – browser-based display.
+
+Runs the same pipeline as exhibition.py but serves via WebSocket to a browser page.
+States: idle → countdown → processing → result → idle
+"""
+
+import os
+import time
+import random
+import socket
+import base64
+import asyncio
+import logging
+import threading
+from pathlib import Path
+from enum import Enum
+from typing import Optional
+
+import cv2
+import numpy as np
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/exhibition", tags=["exhibition"])
+
+# ── Configuration ───────────────────────────────────────────────────
+
+MEDIA_FOLDER = Path(os.environ.get("EXHIBITION_MEDIA", "./media"))
+RESULTS_FOLDER = Path(os.environ.get("EXHIBITION_RESULTS", "./results"))              # all generations (team clears daily)
+LATEST_FOLDER = Path(os.environ.get("EXHIBITION_LATEST", "./latest-results"))       # one per target (carousel source)
+UDP_PORT = int(os.environ.get("EXHIBITION_UDP_PORT", "12345"))
+RESULT_DISPLAY_SECS = float(os.environ.get("EXHIBITION_RESULT_TIME", "5"))
+SLIDE_INTERVAL_SECS = float(os.environ.get("EXHIBITION_SLIDE_TIME", "3"))
+POLL_TIMEOUT_SECS = float(os.environ.get("EXHIBITION_POLL_TIMEOUT", "15"))
+
+MEDIA_FOLDER.mkdir(parents=True, exist_ok=True)
+RESULTS_FOLDER.mkdir(parents=True, exist_ok=True)
+LATEST_FOLDER.mkdir(parents=True, exist_ok=True)
+
+
+class State(str, Enum):
+    IDLE = "idle"
+    COUNTDOWN = "countdown"
+    PROCESSING = "processing"
+    RESULT = "result"
+
+
+class ExhibitionState:
+    """Singleton state machine for the exhibition."""
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
+        return cls._instance
+
+    def __init__(self):
+        if self._initialized:
+            return
+        self._initialized = True
+
+        self.state = State.IDLE
+        self.result_image_b64: Optional[str] = None
+        self.result_target_name: Optional[str] = None
+        self.result_filename: Optional[str] = None
+        self.lock = threading.Lock()
+        self.clients: list[WebSocket] = []
+        self._udp_started = False
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+        # Clean leftover
+        pic = MEDIA_FOLDER / "picture.png"
+        if pic.exists():
+            pic.unlink()
+
+    def set_loop(self, loop):
+        self._loop = loop
+
+    def start_udp(self):
+        if self._udp_started:
+            return
+        self._udp_started = True
+        t = threading.Thread(target=self._udp_listener, daemon=True)
+        t.start()
+
+    async def broadcast(self, msg: dict):
+        """Send message to all connected WebSocket clients."""
+        dead = []
+        for ws in self.clients:
+            try:
+                await ws.send_json(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            if ws in self.clients:
+                self.clients.remove(ws)
+
+    def _schedule_broadcast(self, msg: dict):
+        """Thread-safe broadcast via the event loop."""
+        if self._loop:
+            asyncio.run_coroutine_threadsafe(self.broadcast(msg), self._loop)
+
+    # ── UDP listener ────────────────────────────────────────────────
+
+    def _udp_listener(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("0.0.0.0", UDP_PORT))
+        except PermissionError:
+            logger.error(f"Cannot bind UDP port {UDP_PORT} (needs root for <1024)")
+            return
+        sock.settimeout(1.0)
+        logger.info(f"Exhibition UDP listening on port {UDP_PORT}")
+
+        while True:
+            try:
+                data, addr = sock.recvfrom(1024)
+                msg = data.decode(errors="ignore").strip().lower()
+                logger.info(f"Exhibition UDP recv: '{msg}' from {addr}")
+                if msg == "start":
+                    self._on_trigger()
+            except socket.timeout:
+                continue
+            except Exception as e:
+                logger.error(f"Exhibition UDP error: {e}")
+
+    def _on_trigger(self):
+        with self.lock:
+            if self.state != State.IDLE:
+                logger.info("Exhibition: ignoring trigger, not idle")
+                return
+            self.state = State.COUNTDOWN
+
+        self._schedule_broadcast({"type": "state", "state": "countdown"})
+        threading.Thread(target=self._wait_for_image, daemon=True).start()
+
+    # ── Image polling ───────────────────────────────────────────────
+
+    def _wait_for_image(self):
+        pic_path = MEDIA_FOLDER / "picture.png"
+        start = time.time()
+
+        while (time.time() - start) < POLL_TIMEOUT_SECS:
+            if pic_path.exists():
+                size1 = pic_path.stat().st_size
+                time.sleep(0.3)
+                if pic_path.exists() and pic_path.stat().st_size == size1 and size1 > 0:
+                    self._process_image(pic_path)
+                    return
+            time.sleep(0.5)
+
+        logger.info("Exhibition: timeout waiting for picture.png")
+        self._cleanup_and_idle(pic_path)
+
+    # ── Processing ──────────────────────────────────────────────────
+
+    def _process_image(self, pic_path: Path):
+        with self.lock:
+            self.state = State.PROCESSING
+        self._schedule_broadcast({"type": "state", "state": "processing"})
+
+        try:
+            from ..core.unified_pipeline import get_pipeline
+            from ..swap.faceswap import get_face_swapper
+            from ..matching.target_database import get_database
+            from ..config_manager import get_config_manager
+            from .routes import _build_variation_key
+
+            pipeline = get_pipeline()
+            swapper = get_face_swapper()
+            database = get_database()
+            config_mgr = get_config_manager()
+
+            img = cv2.imread(str(pic_path))
+            if img is None:
+                logger.error("Exhibition: failed to read picture.png")
+                self._cleanup_and_idle(pic_path)
+                return
+
+            source_bytes = cv2.imencode('.png', img)[1].tobytes()
+            result = pipeline.analyze_from_bytes(source_bytes)
+
+            if not result.face_detected:
+                logger.info("Exhibition: no face detected")
+                self._cleanup_and_idle(pic_path)
+                return
+
+            key = _build_variation_key(result, config_mgr)
+            targets = database.get_all_targets()
+            if not targets:
+                logger.error("Exhibition: no targets")
+                self._cleanup_and_idle(pic_path)
+                return
+
+            match_target = random.choice(targets)
+            filename, path, is_exact = match_target.get_best_match(key)
+            target_path = match_target.folder_path / filename
+            logger.info(f"Exhibition: target={match_target.name} variation={filename}")
+
+            if not target_path.exists():
+                logger.error(f"Exhibition: target image not found: {target_path}")
+                self._cleanup_and_idle(pic_path)
+                return
+
+            with open(target_path, 'rb') as f:
+                target_bytes = f.read()
+
+            swap_result = swapper.swap_from_bytes(source_bytes, target_bytes)
+            if not swap_result.success:
+                logger.error(f"Exhibition: swap failed: {swap_result.error_message}")
+                self._cleanup_and_idle(pic_path)
+                return
+
+            # Save result to both folders
+            timestamp = int(time.time())
+            target_name = match_target.name or "unknown"
+            safe_name = "".join(c if c.isalnum() or c in "_ -" else "_" for c in target_name)
+
+            # Archive folder (all generations, team clears daily)
+            result_filename = f"{safe_name}_{timestamp}.png"
+            result_path = RESULTS_FOLDER / result_filename
+            with open(result_path, 'wb') as f:
+                f.write(swap_result.result_bytes)
+
+            # Latest folder (one per target, overwrites previous — used for carousel)
+            latest_path = LATEST_FOLDER / f"{safe_name}.png"
+            with open(latest_path, 'wb') as f:
+                f.write(swap_result.result_bytes)
+
+            logger.info(f"Exhibition: saved {result_path} + {latest_path}")
+
+            # Encode for browser
+            b64 = base64.b64encode(swap_result.result_bytes).decode()
+
+            with self.lock:
+                self.state = State.RESULT
+                self.result_image_b64 = b64
+                self.result_target_name = target_name
+                self.result_filename = result_filename
+
+            self._schedule_broadcast({
+                "type": "state",
+                "state": "result",
+                "image": b64,
+                "target_name": target_name,
+            })
+
+            # Hold result
+            time.sleep(RESULT_DISPLAY_SECS)
+
+        except Exception as e:
+            logger.exception(f"Exhibition processing error: {e}")
+
+        self._cleanup_and_idle(pic_path)
+
+    def _cleanup_and_idle(self, pic_path: Path):
+        try:
+            if pic_path.exists():
+                pic_path.unlink()
+        except Exception:
+            pass
+
+        # Build carousel data
+        carousel = self._get_carousel_data()
+
+        with self.lock:
+            self.state = State.IDLE
+            self.result_image_b64 = None
+
+        self._schedule_broadcast({
+            "type": "state",
+            "state": "idle",
+            "carousel": carousel,
+        })
+        logger.info("Exhibition: -> idle")
+
+    def _get_carousel_data(self) -> list:
+        """Get carousel images from the latest folder (one per target)."""
+        carousel = []
+        for f in sorted(LATEST_FOLDER.glob("*.png")):
+            with open(f, 'rb') as fh:
+                b64 = base64.b64encode(fh.read()).decode()
+            carousel.append({"image": b64, "name": f.stem})
+        return carousel
+
+
+def get_exhibition_state() -> ExhibitionState:
+    return ExhibitionState()
+
+
+# ── Routes ──────────────────────────────────────────────────────────
+
+@router.websocket("/ws")
+async def exhibition_ws(ws: WebSocket):
+    await ws.accept()
+    state = get_exhibition_state()
+    state.set_loop(asyncio.get_event_loop())
+    state.start_udp()
+    state.clients.append(ws)
+
+    # Send initial state
+    carousel = state._get_carousel_data()
+    await ws.send_json({
+        "type": "state",
+        "state": state.state.value,
+        "carousel": carousel,
+    })
+
+    try:
+        while True:
+            data = await ws.receive_json()
+            # Allow browser to trigger start (for testing)
+            if data.get("action") == "start":
+                state._on_trigger()
+    except WebSocketDisconnect:
+        if ws in state.clients:
+            state.clients.remove(ws)
+    except Exception:
+        if ws in state.clients:
+            state.clients.remove(ws)
