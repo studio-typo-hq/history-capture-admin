@@ -38,6 +38,8 @@ datas = [
     ('models/inswapper_128.onnx', 'models'),
     ('data/targets', 'data/targets'),
     ('data/attribute_config.json', 'data'),
+    ('Loop.mp4', '.'),
+    ('Countdown.mp4', '.'),
 ]
 
 # Add InsightFace buffalo_l models if they exist

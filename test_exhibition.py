@@ -9,7 +9,7 @@ Simulates a button press by:
 Usage:
   python test_exhibition.py                          # uses default test image
   python test_exhibition.py --image /path/to/face.jpg
-  python test_exhibition.py --port 12345 --delay 4
+  python test_exhibition.py --port 123 --delay 4
 """
 
 import os
@@ -26,11 +26,11 @@ def main():
     parser.add_argument("--image", type=str,
                         default="/Users/rajbeer1/Desktop/proj/history/faces/Manu.jpg",
                         help="Path to test face image")
-    parser.add_argument("--port", type=int, default=12345,
-                        help="UDP port to send to (default: 12345)")
+    parser.add_argument("--port", type=int, default=123,
+                        help="UDP port to send to (default: 123)")
     parser.add_argument("--host", type=str, default="127.0.0.1",
                         help="Host to send UDP to (default: 127.0.0.1)")
-    parser.add_argument("--media", type=str, default="./media",
+    parser.add_argument("--media", type=str, default="C:/Media",
                         help="Media folder where picture.png goes")
     parser.add_argument("--delay", type=float, default=4.0,
                         help="Delay before placing image (simulates camera, default: 4s)")

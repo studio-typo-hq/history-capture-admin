@@ -2,6 +2,7 @@
 Main FastAPI application - Entry point for the unified face swap system.
 """
 
+import sys
 import logging
 from contextlib import asynccontextmanager
 
@@ -97,6 +98,14 @@ app.include_router(exhibition_router)
 static_dir = Path(__file__).parent / "static"
 if static_dir.exists():
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+# Serve video files (Loop.mp4, Countdown.mp4)
+if hasattr(sys, '_MEIPASS'):
+    videos_dir = Path(sys._MEIPASS)
+else:
+    videos_dir = Path(__file__).parent.parent
+if (videos_dir / "Loop.mp4").exists() or (videos_dir / "Countdown.mp4").exists():
+    app.mount("/videos", StaticFiles(directory=str(videos_dir)), name="videos")
 
 # Serve target images - mount at /targets so /targets/images/file.png works
 targets_dir = Path(__file__).parent.parent / "data" / "targets"

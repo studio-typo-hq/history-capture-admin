@@ -4,19 +4,19 @@ Exhibition Controller for Face Swap Installation.
 
 Flow:
   IDLE: Slideshow of latest result per profession (target)
-  UDP "start" received on configured port:
-    -> Play countdown video/animation
-    -> Poll for picture.png in media folder (camera saves it after ~4s)
+  UDP "start" received on port 123:
+    -> Play countdown video/animation (4 seconds)
+    -> picture.png saved in C:/Media folder
     -> If face detected: run face swap, show loading video, display result 5s
     -> If no face: back to slideshow
     -> Delete picture.png to re-arm the button
 
 Usage:
-  python exhibition.py [--port 12345] [--media ./media] [--fullscreen]
+  python exhibition.py [--port 123] [--media C:/Media] [--fullscreen]
 
 Test (in another terminal):
   python test_exhibition.py            # sends UDP "start" + copies test image
-  echo -n "start" | nc -u 127.0.0.1 12345   # just send UDP trigger
+  echo -n "start" | nc -u 127.0.0.1 123   # just send UDP trigger
 """
 
 import os
@@ -100,6 +100,11 @@ class ExhibitionController:
         self.loading_cap = None
         self.countdown_start_time = 0
 
+        # Crossfade transition
+        self._transition_start = 0
+        self._transition_duration = 0.6  # seconds
+        self._prev_frame = None  # last frame before state change
+
         # Pipeline (lazy init)
         self._pipeline = None
         self._swapper = None
@@ -171,6 +176,7 @@ class ExhibitionController:
             if self.state != State.IDLE:
                 logger.info("Ignoring trigger – not idle")
                 return
+            self._start_transition()
             self.state = State.COUNTDOWN
             self.countdown_start_time = time.time()
             if self.countdown_video and os.path.isfile(self.countdown_video):
@@ -198,8 +204,13 @@ class ExhibitionController:
 
     # ── Face swap processing ────────────────────────────────────────
 
+    def _start_transition(self):
+        """Capture current screen and start crossfade."""
+        self._transition_start = time.time()
+
     def _process_image(self, pic_path: Path):
         with self.lock:
+            self._start_transition()
             self.state = State.PROCESSING
             if self.loading_video and os.path.isfile(self.loading_video):
                 self.loading_cap = cv2.VideoCapture(self.loading_video)
@@ -276,6 +287,7 @@ class ExhibitionController:
 
             # Show result
             with self.lock:
+                self._start_transition()
                 self.result_image = result_img
                 self.result_start_time = time.time()
                 self.state = State.RESULT
@@ -303,6 +315,7 @@ class ExhibitionController:
         self._refresh_carousel()
 
         with self.lock:
+            self._start_transition()
             self.state = State.IDLE
             self.countdown_cap = None
             self.loading_cap = None
@@ -349,10 +362,10 @@ class ExhibitionController:
         """Render countdown animation."""
         screen.fill((20, 20, 20))
         cx, cy = self.window_width // 2, self.window_height // 2
-        remaining = max(0, 5 - int(elapsed))
+        remaining = max(0, 4 - int(elapsed))
 
         # Progress arc
-        angle = 360 * (elapsed / 5.0)
+        angle = 360 * (elapsed / 4.0)
         frac = elapsed - int(elapsed)
         radius = int(100 + 20 * math.sin(frac * math.pi * 2))
 
@@ -414,12 +427,42 @@ class ExhibitionController:
     # ── Main display loop ───────────────────────────────────────────
 
     def _render_frame(self, screen):
-        """Render the current frame based on state."""
+        """Render the current frame based on state, with crossfade transitions."""
         now = time.time()
 
         with self.lock:
             state = self.state
 
+        # Check if we're in a crossfade transition
+        fade_alpha = 1.0
+        in_transition = False
+        if self._transition_start > 0:
+            elapsed_t = now - self._transition_start
+            if elapsed_t < self._transition_duration:
+                fade_alpha = elapsed_t / self._transition_duration
+                in_transition = True
+            else:
+                self._transition_start = 0
+                self._prev_frame = None
+
+        # Capture the current frame to a surface for blending
+        if in_transition and self._prev_frame is not None:
+            # Render the new state to a temporary surface
+            temp = pygame.Surface((self.window_width, self.window_height))
+            self._render_state(temp, state, now)
+            # Blend: prev_frame fades out, new frame fades in
+            self._prev_frame.set_alpha(int(255 * (1.0 - fade_alpha)))
+            temp.set_alpha(int(255 * fade_alpha))
+            screen.fill((0, 0, 0))
+            screen.blit(self._prev_frame, (0, 0))
+            screen.blit(temp, (0, 0))
+        else:
+            # Save current frame for future transitions
+            self._render_state(screen, state, now)
+            self._prev_frame = screen.copy()
+
+    def _render_state(self, screen, state, now):
+        """Render a specific state to the given surface."""
         if state == State.IDLE:
             if not self.carousel_images:
                 screen.fill((30, 30, 30))
@@ -523,18 +566,18 @@ class ExhibitionController:
 
 def main():
     parser = argparse.ArgumentParser(description="Exhibition Controller for Face Swap")
-    parser.add_argument("--port", type=int, default=12345,
-                        help="UDP listen port (default: 12345, use 123 for production)")
-    parser.add_argument("--media", type=str, default="./media",
+    parser.add_argument("--port", type=int, default=123,
+                        help="UDP listen port (default: 123)")
+    parser.add_argument("--media", type=str, default="C:/Media",
                         help="Folder where camera saves picture.png")
     parser.add_argument("--results", type=str, default="./results",
                         help="Folder to store generated results")
     parser.add_argument("--fullscreen", action="store_true",
                         help="Run in true borderless fullscreen")
-    parser.add_argument("--countdown-video", type=str, default=None,
-                        help="Path to countdown video file (mp4)")
-    parser.add_argument("--loading-video", type=str, default=None,
-                        help="Path to loading/wait video file (mp4)")
+    parser.add_argument("--countdown-video", type=str, default="Countdown.mp4",
+                        help="Video to play during countdown/waiting for picture (default: Countdown.mp4)")
+    parser.add_argument("--loading-video", type=str, default="Loop.mp4",
+                        help="Video to loop during AI generation (default: Loop.mp4)")
     parser.add_argument("--result-time", type=float, default=5.0,
                         help="Seconds to display result (default: 5)")
     parser.add_argument("--slide-time", type=float, default=3.0,

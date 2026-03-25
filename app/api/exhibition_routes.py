@@ -27,10 +27,10 @@ router = APIRouter(prefix="/exhibition", tags=["exhibition"])
 
 # ── Configuration ───────────────────────────────────────────────────
 
-MEDIA_FOLDER = Path(os.environ.get("EXHIBITION_MEDIA", "./media"))
+MEDIA_FOLDER = Path(os.environ.get("EXHIBITION_MEDIA", "C:/Media"))
 RESULTS_FOLDER = Path(os.environ.get("EXHIBITION_RESULTS", "./results"))              # all generations (team clears daily)
 LATEST_FOLDER = Path(os.environ.get("EXHIBITION_LATEST", "./latest-results"))       # one per target (carousel source)
-UDP_PORT = int(os.environ.get("EXHIBITION_UDP_PORT", "12345"))
+UDP_PORT = int(os.environ.get("EXHIBITION_UDP_PORT", "123"))
 RESULT_DISPLAY_SECS = float(os.environ.get("EXHIBITION_RESULT_TIME", "5"))
 SLIDE_INTERVAL_SECS = float(os.environ.get("EXHIBITION_SLIDE_TIME", "3"))
 POLL_TIMEOUT_SECS = float(os.environ.get("EXHIBITION_POLL_TIMEOUT", "15"))
@@ -100,8 +100,11 @@ class ExhibitionState:
 
     def _schedule_broadcast(self, msg: dict):
         """Thread-safe broadcast via the event loop."""
-        if self._loop:
+        if self._loop and not self._loop.is_closed():
+            logger.info(f"Broadcasting to {len(self.clients)} client(s): state={msg.get('state', '?')}")
             asyncio.run_coroutine_threadsafe(self.broadcast(msg), self._loop)
+        else:
+            logger.warning(f"No event loop for broadcast (clients={len(self.clients)})")
 
     # ── UDP listener ────────────────────────────────────────────────
 
@@ -286,6 +289,10 @@ class ExhibitionState:
                 b64 = base64.b64encode(fh.read()).decode()
             carousel.append({"image": b64, "name": f.stem})
         return carousel
+
+
+# Reset singleton on module reload (--reload support)
+ExhibitionState._instance = None
 
 
 def get_exhibition_state() -> ExhibitionState:

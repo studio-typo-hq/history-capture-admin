@@ -23,13 +23,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.4s ease;
+    transition: opacity 0.6s ease;
     opacity: 0;
     pointer-events: none;
+    z-index: 1;
   }
   .screen.active {
     opacity: 1;
     pointer-events: auto;
+    z-index: 2;
   }
 
   /* ── Idle / Carousel ─────────────────────── */
@@ -94,67 +96,15 @@
   }
 
   /* ── Countdown ───────────────────────────── */
-  #countdown-screen { background: #141414; }
-
-  .countdown-ring {
-    position: relative;
-    width: 220px;
-    height: 220px;
-  }
-  .countdown-ring svg {
-    width: 100%;
-    height: 100%;
-    transform: rotate(-90deg);
-  }
-  .countdown-ring .bg-circle {
-    fill: none;
-    stroke: #333;
-    stroke-width: 6;
-  }
-  .countdown-ring .progress-circle {
-    fill: none;
-    stroke: #00c864;
-    stroke-width: 6;
-    stroke-linecap: round;
-    stroke-dasharray: 628;
-    stroke-dashoffset: 628;
-    transition: stroke-dashoffset 1s linear;
-  }
-  .countdown-number {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 80px;
-    font-weight: 900;
-  }
+  #countdown-screen { background: #000; }
 
   /* ── Processing ──────────────────────────── */
-  #processing-screen { background: #141414; }
+  #processing-screen { background: #000; }
 
-  .spinner {
-    width: 80px;
-    height: 80px;
-    position: relative;
-  }
-  .spinner-dot {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #ffcc00;
-    animation: spinnerFade 1.2s linear infinite;
-  }
-  @keyframes spinnerFade {
-    0%, 100% { opacity: 0.15; }
-    50% { opacity: 1; }
-  }
-
-  .processing-text {
-    margin-top: 30px;
-    font-size: 1.5vw;
-    color: #ccc;
+  .screen video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   /* ── Result ──────────────────────────────── */
@@ -195,25 +145,18 @@
   </div>
 </div>
 
-<!-- Countdown screen -->
+<!-- Countdown screen: Countdown.mp4 plays while waiting for picture -->
 <div id="countdown-screen" class="screen">
-  <div style="text-align:center;">
-    <div class="countdown-ring">
-      <svg viewBox="0 0 220 220">
-        <circle class="bg-circle" cx="110" cy="110" r="100"/>
-        <circle class="progress-circle" id="countdown-progress" cx="110" cy="110" r="100"/>
-      </svg>
-      <div class="countdown-number" id="countdown-number">5</div>
-    </div>
-  </div>
+  <video id="countdown-video" muted playsinline preload="auto">
+    <source src="/videos/Countdown.mp4" type="video/mp4">
+  </video>
 </div>
 
-<!-- Processing screen -->
+<!-- Processing screen: Loop.mp4 loops while AI generates -->
 <div id="processing-screen" class="screen">
-  <div style="text-align:center;">
-    <div class="spinner" id="spinner"></div>
-    <div class="processing-text">Generating<span id="processing-dots"></span></div>
-  </div>
+  <video id="processing-video" muted loop playsinline preload="auto">
+    <source src="/videos/Loop.mp4" type="video/mp4">
+  </video>
 </div>
 
 <!-- Result screen -->
@@ -235,8 +178,8 @@
   const waitingText = document.getElementById('waiting-text');
   const carouselEl = document.getElementById('carousel');
   const carouselDots = document.getElementById('carousel-dots');
-  const countdownNumber = document.getElementById('countdown-number');
-  const countdownProgress = document.getElementById('countdown-progress');
+  const countdownVideo = document.getElementById('countdown-video');
+  const processingVideo = document.getElementById('processing-video');
   const resultImage = document.getElementById('result-image');
   const debugBar = document.getElementById('debug-bar');
 
@@ -245,11 +188,8 @@
   let carouselData = [];
   let carouselIndex = 0;
   let carouselTimer = null;
-  let countdownTimer = null;
-  let dotsTimer = null;
 
   const SLIDE_INTERVAL = 3000; // ms
-  const COUNTDOWN_SECS = 5;
 
   // ── Show / hide screens ─────────────────────
   function showScreen(name) {
@@ -318,61 +258,15 @@
     dots[carouselIndex].classList.add('active');
   }
 
-  // ── Countdown ───────────────────────────────
-  function startCountdown() {
-    let count = COUNTDOWN_SECS;
-    countdownNumber.textContent = count;
-    countdownProgress.style.strokeDashoffset = '628';
-
-    // Animate progress
-    let elapsed = 0;
-    const circumference = 628;
-    clearInterval(countdownTimer);
-    countdownTimer = setInterval(() => {
-      elapsed += 100;
-      const frac = elapsed / (COUNTDOWN_SECS * 1000);
-      countdownProgress.style.strokeDashoffset = String(circumference * (1 - frac));
-
-      const newCount = Math.max(0, COUNTDOWN_SECS - Math.floor(elapsed / 1000));
-      if (newCount !== count) {
-        count = newCount;
-        countdownNumber.textContent = count > 0 ? count : '!';
-      }
-
-      if (frac >= 1) clearInterval(countdownTimer);
-    }, 100);
+  // ── Video helpers ───────────────────────────
+  function playVideo(video) {
+    video.currentTime = 0;
+    video.play().catch(() => {});
   }
-
-  // ── Processing dots ─────────────────────────
-  function startDots() {
-    const el = document.getElementById('processing-dots');
-    let n = 0;
-    clearInterval(dotsTimer);
-    dotsTimer = setInterval(() => {
-      n = (n + 1) % 4;
-      el.textContent = '.'.repeat(n);
-    }, 400);
+  function stopVideo(video) {
+    video.pause();
+    video.currentTime = 0;
   }
-  function stopDots() {
-    clearInterval(dotsTimer);
-  }
-
-  // ── Build spinner dots ──────────────────────
-  (function buildSpinner() {
-    const spinner = document.getElementById('spinner');
-    for (let i = 0; i < 8; i++) {
-      const dot = document.createElement('div');
-      dot.className = 'spinner-dot';
-      const angle = (2 * Math.PI * i) / 8;
-      const x = 33 + 30 * Math.cos(angle);
-      const y = 33 + 30 * Math.sin(angle);
-      dot.style.left = x + 'px';
-      dot.style.top = y + 'px';
-      dot.style.animationDelay = (i * 0.15) + 's';
-      dot.style.opacity = (i + 1) / 8;
-      spinner.appendChild(dot);
-    }
-  })();
 
   // ── WebSocket ───────────────────────────────
   function connect() {
@@ -403,25 +297,30 @@
     console.log('State:', state);
 
     if (state === 'idle') {
+      stopVideo(countdownVideo);
+      stopVideo(processingVideo);
       showScreen('idle');
-      stopDots();
       if (msg.carousel) buildCarousel(msg.carousel);
     }
     else if (state === 'countdown') {
-      showScreen('countdown');
       stopCarousel();
-      startCountdown();
+      showScreen('countdown');
+      playVideo(countdownVideo);
     }
     else if (state === 'processing') {
+      // Start processing video underneath before fading out countdown
+      playVideo(processingVideo);
       showScreen('processing');
-      startDots();
+      // Stop countdown video after the crossfade completes
+      setTimeout(() => stopVideo(countdownVideo), 700);
     }
     else if (state === 'result') {
-      stopDots();
       if (msg.image) {
         resultImage.src = 'data:image/png;base64,' + msg.image;
       }
       showScreen('result');
+      // Stop processing video after crossfade
+      setTimeout(() => stopVideo(processingVideo), 700);
     }
   }
 
