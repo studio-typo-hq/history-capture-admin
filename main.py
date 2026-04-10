@@ -2,12 +2,10 @@
 """
 Face Swap Unified Application - Entry Point
 
-Starts the FastAPI server and opens the browser automatically.
+Starts the FastAPI server.
 """
 
 import multiprocessing
-import webbrowser
-import threading
 import socket
 import signal
 import sys
@@ -61,11 +59,6 @@ def kill_process_on_port(port: int) -> bool:
     return False
 
 
-def open_browser():
-    """Open browser after a short delay to ensure server is ready."""
-    webbrowser.open(f"http://127.0.0.1:{PORT}")
-
-
 def main():
     """Main entry point."""
     # Required for Windows when packaged with PyInstaller
@@ -95,14 +88,10 @@ def main():
     print("=" * 50)
     print()
     print("Starting server...")
-    print("Browser will open automatically.")
-    print(f"If not, go to: http://127.0.0.1:{PORT}")
+    print(f"Open your browser to: http://127.0.0.1:{PORT}")
     print()
     print("Press Ctrl+C to stop the server.")
     print("=" * 50)
-
-    # Open browser after delay (longer on first run due to model download)
-    threading.Timer(5.0, open_browser).start()
 
     # Run the server with direct app reference (works with PyInstaller)
     uvicorn.run(

@@ -255,17 +255,21 @@ class ExhibitionState:
             # Hold result
             time.sleep(RESULT_DISPLAY_SECS)
 
+            self._cleanup_and_idle(pic_path, delete_image=True)
+            return
+
         except Exception as e:
             logger.exception(f"Exhibition processing error: {e}")
 
         self._cleanup_and_idle(pic_path)
 
-    def _cleanup_and_idle(self, pic_path: Path):
-        try:
-            if pic_path.exists():
-                pic_path.unlink()
-        except Exception:
-            pass
+    def _cleanup_and_idle(self, pic_path: Path, delete_image: bool = False):
+        if delete_image:
+            try:
+                if pic_path.exists():
+                    pic_path.unlink()
+            except Exception:
+                pass
 
         # Build carousel data
         carousel = self._get_carousel_data()
@@ -282,12 +286,23 @@ class ExhibitionState:
         logger.info("Exhibition: -> idle")
 
     def _get_carousel_data(self) -> list:
-        """Get carousel images from the latest folder (one per target)."""
+        """Get carousel images from the latest folder, ordered by target database (admin UI order)."""
+        from ..matching.target_database import get_database
+
         carousel = []
-        for f in sorted(LATEST_FOLDER.glob("*.png")):
-            with open(f, 'rb') as fh:
-                b64 = base64.b64encode(fh.read()).decode()
-            carousel.append({"image": b64, "name": f.stem})
+        try:
+            targets = get_database().get_all_targets()
+        except Exception:
+            targets = []
+
+        for target in targets:
+            name = target.name or "unknown"
+            safe_name = "".join(c if c.isalnum() or c in "_ -" else "_" for c in name)
+            latest_path = LATEST_FOLDER / f"{safe_name}.png"
+            if latest_path.exists():
+                with open(latest_path, 'rb') as fh:
+                    b64 = base64.b64encode(fh.read()).decode()
+                carousel.append({"image": b64, "name": safe_name})
         return carousel
 
 
