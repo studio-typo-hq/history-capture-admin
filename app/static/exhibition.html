@@ -23,7 +23,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.6s ease;
+    transition: opacity 1.1s ease;
     opacity: 0;
     pointer-events: none;
     z-index: 1;
@@ -98,8 +98,61 @@
   /* ── Countdown ───────────────────────────── */
   #countdown-screen { background: #000; }
 
-  /* ── Processing ──────────────────────────── */
-  #processing-screen { background: #000; }
+  /* ── Processing (Roulette) ───────────────── */
+  #processing-screen {
+    background: #000;
+    flex-direction: column;
+    padding: 4vh 6vw;
+  }
+
+  .roulette-title {
+    text-align: center;
+    margin-bottom: 3vh;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 900;
+    font-size: 3.4vw;
+    line-height: 1.15;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .roulette-viewport {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.2vh;
+    padding: 1vh 0;
+  }
+  .roulette-item {
+    flex: 1 1 0;
+    min-height: 0;
+    border: 2px solid #fff;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.7vw;
+    line-height: 1.25;
+    color: #fff;
+    background: #000;
+    padding: 0 3vw;
+    text-align: center;
+    transition: background 0.08s linear, color 0.08s linear;
+  }
+  .roulette-item.active {
+    background: #fff;
+    color: #000;
+  }
+  .roulette-item.winner {
+    background: #fff;
+    color: #000;
+    box-shadow: 0 0 0 3px #fff;
+  }
 
   .screen video {
     width: 100%;
@@ -152,11 +205,12 @@
   </video>
 </div>
 
-<!-- Processing screen: Loop.mp4 loops while AI generates -->
+<!-- Processing screen: Roulette spinning through target names, lands on picked one -->
 <div id="processing-screen" class="screen">
-  <video id="processing-video" muted loop playsinline preload="auto">
-    <source src="/videos/Loop.mp4" type="video/mp4">
-  </video>
+  <div class="roulette-title">
+    Sinusta tulee<br>You will become
+  </div>
+  <div class="roulette-viewport" id="roulette-viewport"></div>
 </div>
 
 <!-- Result screen -->
@@ -179,7 +233,7 @@
   const carouselEl = document.getElementById('carousel');
   const carouselDots = document.getElementById('carousel-dots');
   const countdownVideo = document.getElementById('countdown-video');
-  const processingVideo = document.getElementById('processing-video');
+  const rouletteViewport = document.getElementById('roulette-viewport');
   const resultImage = document.getElementById('result-image');
   const debugBar = document.getElementById('debug-bar');
 
@@ -206,6 +260,7 @@
 
   // ── Carousel ────────────────────────────────
   function buildCarousel(items) {
+    console.log('buildCarousel called with', items ? items.length : 'null', 'items');
     carouselData = items || [];
     // Remove old slides
     carouselEl.querySelectorAll('.carousel-slide').forEach(el => el.remove());
@@ -268,6 +323,124 @@
     video.currentTime = 0;
   }
 
+  // ── Roulette (stepping highlight) ───────────
+  const ROULETTE_LOOPS = 3;              // full cycles through the list before landing
+  const ROULETTE_START_MS = 45;          // tick interval at start (very fast)
+  const ROULETTE_END_MS = 750;           // tick interval at end (slow linger)
+  const ROULETTE_CURVE_EXP = 3.2;        // higher = stays fast longer, sharper slow-down near end
+  const ROULETTE_HOLD_MS = 2200;         // freeze on winner before result
+
+  // Display labels (in same order as backend targets list).
+  // Edit to match the admin UI target order.
+  const DISPLAY_LABELS = [
+    { fi: "Postinjakaja, 2022",                   en: "Postal worker, 2022" },
+    { fi: "Puhelinkeskuksen hoitaja, 1960",       en: "Switchboard operator, 1960" },
+    { fi: "Postinjakaja, 1971",                   en: "Postman, 1971" },
+    { fi: "Puhelinluettelon toimittaja, 1970",    en: "Telephone directory editor, 1970" },
+    { fi: "Posti- ja lennätinlaitoksen pääjohtaja, 1963", en: "Director General, 1963" },
+    { fi: "Postiasemanhoitaja, 1979",             en: "Rural post office clerk, 1979" },
+    { fi: "Postinjakaja, 1956",                   en: "Postman, 1956" },
+    { fi: "Maalaiskirjeenkantaja, 1949",          en: "Rural postman, 1949" },
+    { fi: "Autopostimies, 1979",                  en: "Bus postman, 1979" },
+  ];
+
+  let rouletteNames = [];
+  let rouletteTargetIdx = 0;
+  let rouletteItemCount = 0;
+  let rouletteLanded = false;
+  let pendingResult = null;            // queued result message if roulette still spinning
+  let pendingIdle = null;              // queued idle message if result not yet shown
+  let resultShownAt = 0;               // timestamp when result screen appeared
+  const RESULT_MIN_DISPLAY_MS = 5000;  // minimum time to show result before accepting idle
+
+  function labelForIndex(i, fallback) {
+    const lbl = DISPLAY_LABELS[i];
+    if (lbl) return `<div>${lbl.fi}</div><div>${lbl.en}</div>`;
+    return `<div>${fallback || ''}</div>`;
+  }
+
+  let rouletteTimer = null;
+
+  function buildRoulette(names, targetName) {
+    cancelRoulette();
+    rouletteNames = names && names.length ? names : [targetName || '—'];
+    rouletteLanded = false;
+
+    const N = rouletteNames.length;
+    rouletteItemCount = N;
+
+    let targetIdx = rouletteNames.findIndex(n => n === targetName);
+    console.log('Roulette: names=', rouletteNames, 'targetName=', targetName, 'targetIdx=', targetIdx);
+    if (targetIdx < 0) targetIdx = 0;
+    rouletteTargetIdx = targetIdx;
+
+    // Render static list of all items
+    rouletteViewport.innerHTML = '';
+    const items = [];
+    rouletteNames.forEach((n, i) => {
+      const div = document.createElement('div');
+      div.className = 'roulette-item';
+      div.innerHTML = labelForIndex(i, n);
+      rouletteViewport.appendChild(div);
+      items.push(div);
+    });
+
+    // Plan tick schedule: total steps = LOOPS*N + targetIdx + 1 (end on winner)
+    const totalSteps = ROULETTE_LOOPS * N + targetIdx + 1;
+    let step = 0;
+    let currentIdx = -1;
+
+    const tick = () => {
+      // Clear previous active
+      if (currentIdx >= 0) items[currentIdx].classList.remove('active');
+      currentIdx = step % N;
+      items[currentIdx].classList.add('active');
+      step++;
+
+      if (step >= totalSteps) {
+        // Landed
+        rouletteTimer = null;
+        items[currentIdx].classList.remove('active');
+        items[currentIdx].classList.add('winner');
+        rouletteLanded = true;
+        console.log('Roulette: landed on idx=', currentIdx);
+
+        setTimeout(() => {
+          if (pendingResult) {
+            const r = pendingResult;
+            pendingResult = null;
+            applyResult(r);
+          } else if (pendingIdle) {
+            const idleMsg = pendingIdle;
+            pendingIdle = null;
+            handleState(idleMsg);
+          }
+        }, ROULETTE_HOLD_MS);
+        return;
+      }
+
+      // Stays fast most of the spin, then sharply slows near the end
+      const t = step / totalSteps;                                     // 0 → 1
+      const eased = Math.pow(t, ROULETTE_CURVE_EXP);                   // low for most of t, rises late
+      let interval = ROULETTE_START_MS + (ROULETTE_END_MS - ROULETTE_START_MS) * eased;
+
+      // Extra dramatic linger on the final 2 ticks
+      const stepsRemaining = totalSteps - step;
+      if (stepsRemaining === 2) interval = Math.max(interval, 900);
+      else if (stepsRemaining === 1) interval = Math.max(interval, 1200);
+
+      rouletteTimer = setTimeout(tick, interval);
+    };
+
+    tick();
+  }
+
+  function cancelRoulette() {
+    if (rouletteTimer) { clearTimeout(rouletteTimer); rouletteTimer = null; }
+    rouletteViewport.innerHTML = '';
+    rouletteLanded = false;
+  }
+
   // ── WebSocket ───────────────────────────────
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -280,6 +453,7 @@
 
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data);
+      console.log('WS msg:', msg.type, msg.state, 'carousel:', msg.carousel ? msg.carousel.length : 'none');
       if (msg.type === 'state') handleState(msg);
     };
 
@@ -297,8 +471,31 @@
     console.log('State:', state);
 
     if (state === 'idle') {
+      // If roulette still spinning with a queued result, finish that first
+      if (currentState === 'processing' && !rouletteLanded) {
+        pendingIdle = msg;
+        return;
+      }
+      // If result just displayed, delay idle until min display window passes
+      if (currentState === 'result' && resultShownAt) {
+        const elapsed = Date.now() - resultShownAt;
+        if (elapsed < RESULT_MIN_DISPLAY_MS) {
+          pendingIdle = msg;
+          setTimeout(() => {
+            if (pendingIdle) {
+              const m = pendingIdle;
+              pendingIdle = null;
+              handleState(m);
+            }
+          }, RESULT_MIN_DISPLAY_MS - elapsed);
+          return;
+        }
+      }
       stopVideo(countdownVideo);
-      stopVideo(processingVideo);
+      cancelRoulette();
+      pendingResult = null;
+      pendingIdle = null;
+      resultShownAt = 0;
       showScreen('idle');
       if (msg.carousel) buildCarousel(msg.carousel);
     }
@@ -308,19 +505,35 @@
       playVideo(countdownVideo);
     }
     else if (state === 'processing') {
-      // Start processing video underneath before fading out countdown
-      playVideo(processingVideo);
+      const names = (msg.targets || []).map(t => t.name);
       showScreen('processing');
-      // Stop countdown video after the crossfade completes
-      setTimeout(() => stopVideo(countdownVideo), 700);
+      setTimeout(() => stopVideo(countdownVideo), 1200);
+      requestAnimationFrame(() => buildRoulette(names, msg.target_name));
     }
     else if (state === 'result') {
-      if (msg.image) {
-        resultImage.src = 'data:image/png;base64,' + msg.image;
+      if (rouletteLanded || currentState !== 'processing') {
+        applyResult(msg);
+      } else {
+        pendingResult = msg;   // queued; applyResult fires after roulette lands + hold
       }
-      showScreen('result');
-      // Stop processing video after crossfade
-      setTimeout(() => stopVideo(processingVideo), 700);
+    }
+  }
+
+  function applyResult(msg) {
+    if (msg.image) {
+      resultImage.src = 'data:image/png;base64,' + msg.image;
+    }
+    showScreen('result');
+    resultShownAt = Date.now();
+    setTimeout(() => cancelRoulette(), 700);
+
+    // If idle was queued, give result ~2.5s visibility then fall through
+    if (pendingIdle) {
+      setTimeout(() => {
+        const idleMsg = pendingIdle;
+        pendingIdle = null;
+        if (idleMsg) handleState(idleMsg);
+      }, 4500);
     }
   }
 

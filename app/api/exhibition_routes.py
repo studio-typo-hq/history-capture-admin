@@ -162,10 +162,6 @@ class ExhibitionState:
     # ── Processing ──────────────────────────────────────────────────
 
     def _process_image(self, pic_path: Path):
-        with self.lock:
-            self.state = State.PROCESSING
-        self._schedule_broadcast({"type": "state", "state": "processing"})
-
         try:
             from ..core.unified_pipeline import get_pipeline
             from ..swap.faceswap import get_face_swapper
@@ -193,13 +189,24 @@ class ExhibitionState:
                 return
 
             key = _build_variation_key(result, config_mgr)
-            targets = database.get_all_targets()
-            if not targets:
-                logger.error("Exhibition: no targets")
+            all_targets = database.get_all_targets()
+            eligible = [t for t in all_targets if t.variations]
+            if not eligible:
+                logger.error("Exhibition: no targets with variations")
                 self._cleanup_and_idle(pic_path)
                 return
 
-            match_target = random.choice(targets)
+            match_target = random.choice(eligible)
+
+            with self.lock:
+                self.state = State.PROCESSING
+            self._schedule_broadcast({
+                "type": "state",
+                "state": "processing",
+                "target_name": match_target.name or "unknown",
+                "targets": self._get_roulette_targets(),
+            })
+
             filename, path, is_exact = match_target.get_best_match(key)
             target_path = match_target.folder_path / filename
             logger.info(f"Exhibition: target={match_target.name} variation={filename}")
@@ -285,6 +292,15 @@ class ExhibitionState:
         })
         logger.info("Exhibition: -> idle")
 
+    def _get_roulette_targets(self) -> list:
+        """Ordered list of target names with at least one variation (skip empties)."""
+        from ..matching.target_database import get_database
+        try:
+            targets = get_database().get_all_targets()
+        except Exception:
+            return []
+        return [{"name": t.name or "unknown"} for t in targets if t.variations]
+
     def _get_carousel_data(self) -> list:
         """Get carousel images from the latest folder, ordered by target database (admin UI order)."""
         from ..matching.target_database import get_database
@@ -295,6 +311,7 @@ class ExhibitionState:
         except Exception:
             targets = []
 
+        missing = []
         for target in targets:
             name = target.name or "unknown"
             safe_name = "".join(c if c.isalnum() or c in "_ -" else "_" for c in name)
@@ -303,6 +320,11 @@ class ExhibitionState:
                 with open(latest_path, 'rb') as fh:
                     b64 = base64.b64encode(fh.read()).decode()
                 carousel.append({"image": b64, "name": safe_name})
+            else:
+                missing.append(str(latest_path))
+        logger.info(f"Exhibition carousel: {len(carousel)} found, {len(missing)} missing. LATEST_FOLDER={LATEST_FOLDER.resolve()}")
+        if missing:
+            logger.info(f"Exhibition carousel missing: {missing[:3]}")
         return carousel
 
 
