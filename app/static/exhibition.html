@@ -200,7 +200,7 @@
 
 <!-- Countdown screen: Countdown.mp4 plays while waiting for picture -->
 <div id="countdown-screen" class="screen">
-  <video id="countdown-video" muted playsinline preload="auto">
+  <video id="countdown-video" playsinline preload="auto">
     <source src="/videos/Countdown.mp4" type="video/mp4">
   </video>
 </div>
@@ -328,7 +328,36 @@
   const ROULETTE_START_MS = 45;          // tick interval at start (very fast)
   const ROULETTE_END_MS = 750;           // tick interval at end (slow linger)
   const ROULETTE_CURVE_EXP = 3.2;        // higher = stays fast longer, sharper slow-down near end
-  const ROULETTE_HOLD_MS = 2200;         // freeze on winner before result
+  const ROULETTE_HOLD_MS = 2800;         // freeze on winner before result (fits 2.6s end tone)
+
+  // Audio
+  const popAudio = new Audio('/videos/RULETTI_POP_VALITTU.wav');     // 0.28s
+  const endAudio = new Audio('/videos/RULETTI_END%20TONE.wav');      // 2.60s
+  popAudio.preload = 'auto';
+  endAudio.preload = 'auto';
+  popAudio.volume = 0.9;
+  endAudio.volume = 1.0;
+
+  function playPop() {
+    // Clone so rapid ticks can overlap
+    const a = popAudio.cloneNode();
+    a.volume = popAudio.volume;
+    a.play().catch(() => {});
+  }
+  function playEnd() {
+    try { endAudio.currentTime = 0; } catch (_) {}
+    endAudio.play().catch(() => {});
+  }
+
+  // Unlock audio on first user gesture (browser autoplay policy)
+  function unlockAudio() {
+    [popAudio, endAudio].forEach(a => {
+      a.play().then(() => { a.pause(); a.currentTime = 0; }).catch(() => {});
+    });
+  }
+  document.addEventListener('click', unlockAudio, { once: true });
+  document.addEventListener('keydown', unlockAudio, { once: true });
+  document.addEventListener('touchstart', unlockAudio, { once: true });
 
   // Display labels (in same order as backend targets list).
   // Edit to match the admin UI target order.
@@ -403,6 +432,7 @@
         items[currentIdx].classList.remove('active');
         items[currentIdx].classList.add('winner');
         rouletteLanded = true;
+        playEnd();
         console.log('Roulette: landed on idx=', currentIdx);
 
         setTimeout(() => {
@@ -419,6 +449,7 @@
         return;
       }
 
+      playPop();
       // Stays fast most of the spin, then sharply slows near the end
       const t = step / totalSteps;                                     // 0 → 1
       const eased = Math.pow(t, ROULETTE_CURVE_EXP);                   // low for most of t, rises late
