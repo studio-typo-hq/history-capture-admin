@@ -1,6 +1,6 @@
 {
   "version": "3.0",
-  "updated": "2026-04-22T08:17:59.131807",
+  "updated": "2026-04-22T10:51:39.694276",
   "targets": [
     {
       "id": "abcb5b95",
@@ -227,6 +227,50 @@
             "face_shape": 1
           },
           "added_date": "2026-04-22T08:17:59.114207"
+        },
+        "st1_g1_fh0_fs0": {
+          "id": "a3735a39",
+          "filename": "var_st1_g1_fh0_fs0.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 0
+          },
+          "added_date": "2026-04-22T10:51:39.670260"
+        },
+        "st1_g1_fh0_fs1": {
+          "id": "c84021b1",
+          "filename": "var_st1_g1_fh0_fs1.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 0,
+            "face_shape": 1
+          },
+          "added_date": "2026-04-22T10:51:39.678992"
+        },
+        "st1_g1_fh1_fs0": {
+          "id": "cf2ef9b3",
+          "filename": "var_st1_g1_fh1_fs0.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 0
+          },
+          "added_date": "2026-04-22T10:51:39.686822"
+        },
+        "st1_g1_fh1_fs1": {
+          "id": "47ff22aa",
+          "filename": "var_st1_g1_fh1_fs1.png",
+          "key": {
+            "skin_tone": 1,
+            "glasses": 1,
+            "facial_hair": 1,
+            "face_shape": 1
+          },
+          "added_date": "2026-04-22T10:51:39.694271"
         }
       },
       "created_date": "2026-01-30T20:27:32.996310"
