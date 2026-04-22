@@ -40,6 +40,8 @@ datas = [
     ('data/attribute_config.json', 'data'),
     ('Loop.mp4', '.'),
     ('Countdown.mp4', '.'),
+    ('RULETTI_POP_VALITTU.wav', '.'),
+    ('RULETTI_END TONE.wav', '.'),
 ]
 
 # Add InsightFace buffalo_l models if they exist
