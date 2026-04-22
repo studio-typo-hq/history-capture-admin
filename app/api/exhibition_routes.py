@@ -6,6 +6,7 @@ States: idle → countdown → processing → result → idle
 """
 
 import os
+import sys
 import time
 import random
 import socket
@@ -36,6 +37,10 @@ SLIDE_INTERVAL_SECS = float(os.environ.get("EXHIBITION_SLIDE_TIME", "3"))
 POLL_TIMEOUT_SECS = float(os.environ.get("EXHIBITION_POLL_TIMEOUT", "15"))
 
 MEDIA_FOLDER.mkdir(parents=True, exist_ok=True)
+
+# Error image shown when capture has no detectable face
+_ERROR_IMAGE_BASE = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parent.parent.parent
+ERROR_IMAGE_PATH = _ERROR_IMAGE_BASE / "Error.jpg"
 RESULTS_FOLDER.mkdir(parents=True, exist_ok=True)
 LATEST_FOLDER.mkdir(parents=True, exist_ok=True)
 
@@ -70,6 +75,7 @@ class ExhibitionState:
         self.clients: list[WebSocket] = []
         self._udp_started = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._pending_pic_delete: Optional[Path] = None
 
         # Clean leftover
         pic = MEDIA_FOLDER / "picture.png"
@@ -138,6 +144,16 @@ class ExhibitionState:
                 return
             self.state = State.COUNTDOWN
 
+        # Drop any stale picture.png left from a previous run so we don't
+        # reprocess it while _cleanup_and_idle's delayed unlink is pending.
+        pic = MEDIA_FOLDER / "picture.png"
+        try:
+            if pic.exists():
+                pic.unlink()
+                logger.info("Exhibition: cleared stale picture.png on trigger")
+        except Exception:
+            pass
+
         self._schedule_broadcast({"type": "state", "state": "countdown"})
         threading.Thread(target=self._wait_for_image, daemon=True).start()
 
@@ -185,7 +201,7 @@ class ExhibitionState:
 
             if not result.face_detected:
                 logger.info("Exhibition: no face detected")
-                self._cleanup_and_idle(pic_path)
+                self._show_error_and_idle(pic_path)
                 return
 
             key = _build_variation_key(result, config_mgr)
@@ -270,29 +286,64 @@ class ExhibitionState:
 
         self._cleanup_and_idle(pic_path)
 
-    def _cleanup_and_idle(self, pic_path: Path, delete_image: bool = True):
-        # Always remove the captured image once consumed, so a failed/no-face
-        # run doesn't leave a stale picture.png for the next trigger.
-        if delete_image:
-            try:
-                if pic_path.exists():
-                    pic_path.unlink()
-            except Exception:
-                pass
+    def _show_error_and_idle(self, pic_path: Path):
+        """Show the static Error.jpg for RESULT_DISPLAY_SECS, then go idle."""
+        try:
+            if ERROR_IMAGE_PATH.exists():
+                with open(ERROR_IMAGE_PATH, "rb") as f:
+                    b64 = base64.b64encode(f.read()).decode()
 
-        # Build carousel data
+                with self.lock:
+                    self.state = State.RESULT
+                    self.result_image_b64 = b64
+
+                self._schedule_broadcast({
+                    "type": "state",
+                    "state": "result",
+                    "image": b64,
+                    "target_name": "error",
+                })
+                time.sleep(RESULT_DISPLAY_SECS)
+            else:
+                logger.warning(f"Exhibition: Error.jpg not found at {ERROR_IMAGE_PATH}")
+        except Exception as e:
+            logger.exception(f"Exhibition: error displaying error image: {e}")
+
+        self._cleanup_and_idle(pic_path)
+
+    def _cleanup_and_idle(self, pic_path: Path, delete_image: bool = True):
+        # Build carousel data + broadcast idle. Deletion of picture.png is
+        # deferred until the frontend sends "idle_ack" (so the file stays on
+        # disk through any remaining roulette/result animation).
         carousel = self._get_carousel_data()
 
         with self.lock:
             self.state = State.IDLE
             self.result_image_b64 = None
+            if delete_image:
+                self._pending_pic_delete = pic_path
+            else:
+                self._pending_pic_delete = None
 
         self._schedule_broadcast({
             "type": "state",
             "state": "idle",
             "carousel": carousel,
         })
-        logger.info("Exhibition: -> idle")
+        logger.info("Exhibition: -> idle (awaiting idle_ack for pic delete)")
+
+    def ack_idle(self):
+        """Frontend has rendered idle/carousel — safe to drop picture.png."""
+        with self.lock:
+            pic = self._pending_pic_delete
+            self._pending_pic_delete = None
+        if pic is not None:
+            try:
+                if pic.exists():
+                    pic.unlink()
+                    logger.info("Exhibition: picture.png deleted after idle_ack")
+            except Exception:
+                pass
 
     def _get_roulette_targets(self) -> list:
         """Ordered list of target names with at least one variation (skip empties)."""
@@ -362,6 +413,8 @@ async def exhibition_ws(ws: WebSocket):
             # Allow browser to trigger start (for testing)
             if data.get("action") == "start":
                 state._on_trigger()
+            elif data.get("action") == "idle_ack":
+                state.ack_idle()
     except WebSocketDisconnect:
         if ws in state.clients:
             state.clients.remove(ws)

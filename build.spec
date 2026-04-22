@@ -42,6 +42,7 @@ datas = [
     ('Countdown.mp4', '.'),
     ('RULETTI_POP_VALITTU.wav', '.'),
     ('RULETTI_END TONE.wav', '.'),
+    ('Error.jpg', '.'),
 ]
 
 # Add InsightFace buffalo_l models if they exist

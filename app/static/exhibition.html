@@ -528,6 +528,10 @@
       resultShownAt = 0;
       showScreen('idle');
       if (msg.carousel) buildCarousel(msg.carousel);
+      // Tell backend the carousel is on screen → safe to drop picture.png
+      if (ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify({ action: 'idle_ack' })); } catch (_) {}
+      }
     }
     else if (state === 'countdown') {
       stopCarousel();
