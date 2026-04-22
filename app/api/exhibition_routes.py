@@ -270,7 +270,9 @@ class ExhibitionState:
 
         self._cleanup_and_idle(pic_path)
 
-    def _cleanup_and_idle(self, pic_path: Path, delete_image: bool = False):
+    def _cleanup_and_idle(self, pic_path: Path, delete_image: bool = True):
+        # Always remove the captured image once consumed, so a failed/no-face
+        # run doesn't leave a stale picture.png for the next trigger.
         if delete_image:
             try:
                 if pic_path.exists():
