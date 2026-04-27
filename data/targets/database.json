@@ -1,6 +1,6 @@
 {
   "version": "3.0",
-  "updated": "2026-04-22T10:51:39.694276",
+  "updated": "2026-04-27T12:51:35.440629",
   "targets": [
     {
       "id": "abcb5b95",
@@ -290,7 +290,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-02-25T16:33:59.066711"
+          "added_date": "2026-04-27T12:51:35.409320"
         },
         "st1_g0_fh0_fs0": {
           "id": "997e2ba9",
@@ -323,7 +323,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:59.118069"
+          "added_date": "2026-04-27T12:51:35.414000"
         },
         "st1_g0_fh0_fs1": {
           "id": "66cc298f",
@@ -356,7 +356,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:59.120866"
+          "added_date": "2026-04-27T12:51:35.416871"
         },
         "st1_g0_fh1_fs0": {
           "id": "42e2cf54",
@@ -382,14 +382,14 @@
         },
         "st0_g0_fh1_fs1": {
           "id": "f999c85d",
-          "filename": "var_st0_g0_fh1_fs1.png",
+          "filename": "var_st0_g0_fh1_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 0,
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:59.124356"
+          "added_date": "2026-04-27T12:51:35.420752"
         },
         "st1_g0_fh1_fs1": {
           "id": "2ab48919",
@@ -400,7 +400,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-02-11T12:09:18.556788"
+          "added_date": "2026-04-27T12:51:35.440013"
         },
         "st2_g0_fh1_fs1": {
           "id": "c3f6aa39",
@@ -422,7 +422,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-02-11T12:10:13.727913"
+          "added_date": "2026-04-27T12:51:35.426499"
         },
         "st1_g1_fh0_fs0": {
           "id": "1148dd29",
@@ -455,7 +455,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-02-19T14:57:30.867043"
+          "added_date": "2026-04-27T12:51:35.429598"
         },
         "st1_g1_fh0_fs1": {
           "id": "aabd6020",
@@ -488,7 +488,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:59.127854"
+          "added_date": "2026-04-27T12:51:35.432699"
         },
         "st1_g1_fh1_fs0": {
           "id": "dbf9cb28",
@@ -514,14 +514,14 @@
         },
         "st0_g1_fh1_fs1": {
           "id": "5862a69e",
-          "filename": "var_st0_g1_fh1_fs1.png",
+          "filename": "var_st0_g1_fh1_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 1,
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:59.131791"
+          "added_date": "2026-04-27T12:51:35.436375"
         },
         "st1_g1_fh1_fs1": {
           "id": "f7729038",
@@ -1234,25 +1234,25 @@
         },
         "st0_g1_fh0_fs0": {
           "id": "cf74062f",
-          "filename": "var_st0_g1_fh0_fs0.png",
+          "filename": "var_st0_g1_fh0_fs0.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 1,
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.230480"
         },
         "st0_g1_fh0_fs1": {
           "id": "78839941",
-          "filename": "var_st0_g1_fh0_fs1.png",
+          "filename": "var_st0_g1_fh0_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 1,
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.234919"
         },
         "st0_g1_fh1_fs0": {
           "id": "02c9a205",
@@ -1382,7 +1382,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-03-11T14:50:55.962989"
+          "added_date": "2026-04-27T12:51:35.337603"
         },
         "st2_g0_fh0_fs1": {
           "id": "0835788a",
@@ -1393,7 +1393,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-03-11T14:53:19.166570"
+          "added_date": "2026-04-27T12:51:35.343765"
         },
         "st2_g1_fh0_fs1": {
           "id": "5c071768",
@@ -1404,7 +1404,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-03-12T10:12:05.416263"
+          "added_date": "2026-04-27T12:51:35.380809"
         },
         "st2_g1_fh0_fs0": {
           "id": "6bb65bcb",
@@ -1415,7 +1415,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-03-12T10:16:01.349604"
+          "added_date": "2026-04-27T12:51:35.369851"
         },
         "st2_g0_fh1_fs0": {
           "id": "3d7d3242",
@@ -1426,7 +1426,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-03-12T10:19:31.984615"
+          "added_date": "2026-04-27T12:51:35.352506"
         },
         "st2_g0_fh1_fs1": {
           "id": "a9cb8347",
@@ -1437,7 +1437,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-03-12T10:25:38.585955"
+          "added_date": "2026-04-27T12:51:35.361177"
         },
         "st2_g1_fh1_fs1": {
           "id": "927c15f3",
@@ -1448,7 +1448,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-03-17T11:43:55.109343"
+          "added_date": "2026-04-27T12:51:35.404027"
         },
         "st2_g1_fh1_fs0": {
           "id": "ba14f6ef",
@@ -1459,7 +1459,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-03-17T11:44:49.306749"
+          "added_date": "2026-04-27T12:51:35.393642"
         },
         "st0_g0_fh0_fs0": {
           "id": "2bfc7074",
@@ -1470,7 +1470,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.857289"
+          "added_date": "2026-04-27T12:51:35.255479"
         },
         "st0_g0_fh0_fs1": {
           "id": "fb1eea20",
@@ -1481,7 +1481,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.861858"
+          "added_date": "2026-04-27T12:51:35.259678"
         },
         "st0_g0_fh1_fs0": {
           "id": "6edc74ce",
@@ -1492,7 +1492,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.866432"
+          "added_date": "2026-04-27T12:51:35.264427"
         },
         "st0_g0_fh1_fs1": {
           "id": "0f784ce4",
@@ -1503,7 +1503,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.870332"
+          "added_date": "2026-04-27T12:51:35.271145"
         },
         "st0_g1_fh0_fs0": {
           "id": "16c8178d",
@@ -1514,7 +1514,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.875239"
+          "added_date": "2026-04-27T12:51:35.275763"
         },
         "st0_g1_fh0_fs1": {
           "id": "a3f1ff32",
@@ -1525,7 +1525,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.879672"
+          "added_date": "2026-04-27T12:51:35.281866"
         },
         "st0_g1_fh1_fs0": {
           "id": "70816b1b",
@@ -1536,7 +1536,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.884099"
+          "added_date": "2026-04-27T12:51:35.288687"
         },
         "st0_g1_fh1_fs1": {
           "id": "de14cea0",
@@ -1547,7 +1547,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.888314"
+          "added_date": "2026-04-27T12:51:35.293478"
         },
         "st1_g0_fh0_fs0": {
           "id": "93200e46",
@@ -1558,7 +1558,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.297725"
         },
         "st1_g0_fh0_fs1": {
           "id": "6408534a",
@@ -1569,7 +1569,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.302444"
         },
         "st1_g0_fh1_fs0": {
           "id": "1df40c7e",
@@ -1580,7 +1580,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.893452"
+          "added_date": "2026-04-27T12:51:35.307909"
         },
         "st1_g0_fh1_fs1": {
           "id": "416920ae",
@@ -1591,7 +1591,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.311880"
         },
         "st1_g1_fh0_fs0": {
           "id": "24cfbbaf",
@@ -1602,7 +1602,7 @@
             "facial_hair": 0,
             "face_shape": 0
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.317466"
         },
         "st1_g1_fh0_fs1": {
           "id": "350c1bb6",
@@ -1613,7 +1613,7 @@
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.322537"
         },
         "st1_g1_fh1_fs0": {
           "id": "83029ae2",
@@ -1624,7 +1624,7 @@
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-17T15:19:04.724495"
+          "added_date": "2026-04-27T12:51:35.327722"
         },
         "st1_g1_fh1_fs1": {
           "id": "c6e54e5d",
@@ -1635,7 +1635,7 @@
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.897610"
+          "added_date": "2026-04-27T12:51:35.332266"
         }
       },
       "created_date": "2026-03-11T14:50:47.171824"
@@ -2293,36 +2293,36 @@
         },
         "st0_g0_fh0_fs1": {
           "id": "708a557e",
-          "filename": "var_st0_g0_fh0_fs1.png",
+          "filename": "var_st0_g0_fh0_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 0,
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.814420"
+          "added_date": "2026-04-27T12:51:35.239753"
         },
         "st0_g0_fh1_fs0": {
           "id": "e02c2f0f",
-          "filename": "var_st0_g0_fh1_fs0.png",
+          "filename": "var_st0_g0_fh1_fs0.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 0,
             "facial_hair": 1,
             "face_shape": 0
           },
-          "added_date": "2026-04-22T08:17:58.824988"
+          "added_date": "2026-04-27T12:51:35.241405"
         },
         "st0_g0_fh1_fs1": {
           "id": "98574bd0",
-          "filename": "var_st0_g0_fh1_fs1.png",
+          "filename": "var_st0_g0_fh1_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 0,
             "facial_hair": 1,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.829108"
+          "added_date": "2026-04-27T12:51:35.245819"
         },
         "st0_g1_fh0_fs0": {
           "id": "bcbb03ac",
@@ -2337,14 +2337,14 @@
         },
         "st0_g1_fh0_fs1": {
           "id": "55063724",
-          "filename": "var_st0_g1_fh0_fs1.png",
+          "filename": "var_st0_g1_fh0_fs1.jpg",
           "key": {
             "skin_tone": 0,
             "glasses": 1,
             "facial_hair": 0,
             "face_shape": 1
           },
-          "added_date": "2026-04-22T08:17:58.837252"
+          "added_date": "2026-04-27T12:51:35.249707"
         },
         "st0_g1_fh1_fs0": {
           "id": "6a4b4489",
