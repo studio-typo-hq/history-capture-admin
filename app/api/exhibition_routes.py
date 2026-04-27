@@ -124,6 +124,7 @@ class ExhibitionState:
         self._udp_started = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._pending_pic_delete: Optional[Path] = None
+        self._recent_targets: list[str] = []  # last 2 picks; excluded from next pick
 
         # Clean leftover
         pic = MEDIA_FOLDER / "picture.png"
@@ -260,7 +261,16 @@ class ExhibitionState:
                 self._cleanup_and_idle(pic_path)
                 return
 
-            match_target = random.choice(eligible)
+            # Exclude the last 2 picks so 3 consecutive runs can't repeat a target.
+            candidates = [t for t in eligible if (t.name or "unknown") not in self._recent_targets]
+            if not candidates:
+                candidates = eligible
+            match_target = random.choice(candidates)
+            picked_name = match_target.name or "unknown"
+            self._recent_targets.append(picked_name)
+            if len(self._recent_targets) > 2:
+                self._recent_targets.pop(0)
+            logger.info(f"Exhibition: picked={picked_name} recent={self._recent_targets}")
 
             processing_started = time.time()
             with self.lock:

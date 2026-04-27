@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Exhibition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -99,59 +102,12 @@
   #countdown-screen { background: #000; }
 
   /* ── Processing (Roulette) ───────────────── */
-  #processing-screen {
-    background: #000;
-    flex-direction: column;
-    padding: 4vh 6vw;
-  }
-
-  .roulette-title {
-    text-align: center;
-    margin-bottom: 3vh;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-weight: 900;
-    font-size: 3.4vw;
-    line-height: 1.15;
-    color: #fff;
-    flex-shrink: 0;
-  }
-
-  .roulette-viewport {
-    position: relative;
-    flex: 1;
+  #processing-screen { background: #000; }
+  #roulette-frame {
     width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 1.2vh;
-    padding: 1vh 0;
-  }
-  .roulette-item {
-    flex: 1 1 0;
-    min-height: 0;
-    border: 2px solid #fff;
-    border-radius: 6px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 1.7vw;
-    line-height: 1.25;
-    color: #fff;
-    background: #000;
-    padding: 0 3vw;
-    text-align: center;
-    transition: background 0.08s linear, color 0.08s linear;
-  }
-  .roulette-item.active {
-    background: #fff;
-    color: #000;
-  }
-  .roulette-item.winner {
-    background: #fff;
-    color: #000;
-    box-shadow: 0 0 0 3px #fff;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
 
   .screen video {
@@ -204,12 +160,9 @@
   </video>
 </div>
 
-<!-- Processing screen: Roulette spinning through target names, lands on picked one -->
+<!-- Processing screen: cycles through pre-rendered roulette PNG frames (one per highlighted row) -->
 <div id="processing-screen" class="screen">
-  <div class="roulette-title">
-    Sinusta tulee<br>You will become
-  </div>
-  <div class="roulette-viewport" id="roulette-viewport"></div>
+  <img id="roulette-frame" alt="">
 </div>
 
 <!-- Result screen -->
@@ -232,7 +185,7 @@
   const carouselEl = document.getElementById('carousel');
   const carouselDots = document.getElementById('carousel-dots');
   const countdownVideo = document.getElementById('countdown-video');
-  const rouletteViewport = document.getElementById('roulette-viewport');
+  const rouletteFrame = document.getElementById('roulette-frame');
   const resultImage = document.getElementById('result-image');
   const debugBar = document.getElementById('debug-bar');
 
@@ -371,22 +324,18 @@
   document.addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('touchstart', unlockAudio, { once: true });
 
-  // Display labels (in same order as backend targets list).
-  // Edit to match the admin UI target order.
-  const DISPLAY_LABELS = [
-    { fi: "Postinjakaja, 2022",                   en: "Postal worker, 2022" },
-    { fi: "Puhelinkeskuksen hoitaja, 1960",       en: "Switchboard operator, 1960" },
-    { fi: "Postinjakaja, 1971",                   en: "Postman, 1971" },
-    { fi: "Puhelinluettelon toimittaja, 1970",    en: "Telephone directory editor, 1970" },
-    { fi: "Posti- ja lennätinlaitoksen pääjohtaja, 1963", en: "Director General, 1963" },
-    { fi: "Postiasemanhoitaja, 1979",             en: "Rural post office clerk, 1979" },
-    { fi: "Postinjakaja, 1956",                   en: "Postman, 1956" },
-    { fi: "Maalaiskirjeenkantaja, 1949",          en: "Rural postman, 1949" },
-    { fi: "Autopostimies, 1979",                  en: "Bus postman, 1979" },
-  ];
+  // Pre-rendered roulette frames live at /roulette-frames/{1..N}.png.
+  // Frame N has row N highlighted; backend's target order MUST match this PNG order.
+  const ROULETTE_FRAME_COUNT = 9;
+  const rouletteFrameUrl = (i) => `/roulette-frames/${i + 1}.png`;
+  const rouletteFrameCache = [];
+  for (let i = 0; i < ROULETTE_FRAME_COUNT; i++) {
+    const im = new Image();
+    im.src = rouletteFrameUrl(i);
+    rouletteFrameCache.push(im);
+  }
 
   let rouletteNames = [];
-  let rouletteItems = [];
   let rouletteCurrentIdx = -1;
   let rouletteStartedAt = 0;
   let rouletteLanded = false;
@@ -395,12 +344,6 @@
   let pendingIdle = null;              // queued idle message if result not yet shown
   let resultShownAt = 0;               // timestamp when result screen appeared
   let lastResultIsError = false;       // chooses error_display_ms vs result_display_ms
-
-  function labelForIndex(i, fallback) {
-    const lbl = DISPLAY_LABELS[i];
-    if (lbl) return `<div>${lbl.fi}</div><div>${lbl.en}</div>`;
-    return `<div>${fallback || ''}</div>`;
-  }
 
   let rouletteTimer = null;
   let rouletteWindownStarted = false;
@@ -414,16 +357,7 @@
     rouletteCurrentIdx = -1;
     rouletteStartedAt = Date.now();
 
-    rouletteViewport.innerHTML = '';
-    rouletteItems = [];
-    rouletteNames.forEach((n, i) => {
-      const div = document.createElement('div');
-      div.className = 'roulette-item';
-      div.innerHTML = labelForIndex(i, n);
-      rouletteViewport.appendChild(div);
-      rouletteItems.push(div);
-    });
-
+    rouletteFrame.style.visibility = 'visible';
     spinTick();
   }
 
@@ -436,14 +370,9 @@
   }
 
   function advanceHighlight() {
-    const N = rouletteNames.length;
-    if (rouletteCurrentIdx >= 0 && rouletteItems[rouletteCurrentIdx]) {
-      rouletteItems[rouletteCurrentIdx].classList.remove('active');
-    }
+    const N = Math.min(rouletteNames.length, ROULETTE_FRAME_COUNT) || ROULETTE_FRAME_COUNT;
     rouletteCurrentIdx = (rouletteCurrentIdx + 1) % N;
-    if (rouletteItems[rouletteCurrentIdx]) {
-      rouletteItems[rouletteCurrentIdx].classList.add('active');
-    }
+    rouletteFrame.src = rouletteFrameUrl(rouletteCurrentIdx);
   }
 
   // Result arrived: hold to min_spin_ms, then ease out over windown_ms ending on winner.
@@ -461,9 +390,9 @@
     rouletteWindownStarted = true;
     if (rouletteTimer) { clearTimeout(rouletteTimer); rouletteTimer = null; }
 
-    const N = rouletteNames.length;
+    const N = Math.min(rouletteNames.length, ROULETTE_FRAME_COUNT) || ROULETTE_FRAME_COUNT;
     let winnerIdx = rouletteNames.findIndex(n => n === rouletteWinnerName);
-    if (winnerIdx < 0) winnerIdx = 0;
+    if (winnerIdx < 0 || winnerIdx >= N) winnerIdx = 0;
 
     // Always traverse at least one full loop, then land on winner.
     const stepsToWinner = N + ((winnerIdx - rouletteCurrentIdx + N) % N);
@@ -486,10 +415,7 @@
       advanceHighlight();
       step++;
       if (step >= stepsToWinner) {
-        if (rouletteItems[rouletteCurrentIdx]) {
-          rouletteItems[rouletteCurrentIdx].classList.remove('active');
-          rouletteItems[rouletteCurrentIdx].classList.add('winner');
-        }
+        // Frame already shows winner row highlighted (same PNG used for active + winner).
         rouletteLanded = true;
         rouletteTimer = null;
         playEnd();
@@ -515,8 +441,8 @@
 
   function cancelRoulette() {
     if (rouletteTimer) { clearTimeout(rouletteTimer); rouletteTimer = null; }
-    rouletteViewport.innerHTML = '';
-    rouletteItems = [];
+    rouletteFrame.removeAttribute('src');
+    rouletteFrame.style.visibility = 'hidden';
     rouletteCurrentIdx = -1;
     rouletteLanded = false;
     rouletteWindownStarted = false;

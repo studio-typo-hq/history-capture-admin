@@ -20,7 +20,7 @@
     "hold_ms": 2800,
 
     "_comment_tick_start_ms": "Interval between highlight steps during the constant-speed spin (ms). Lower = faster spin. Try ~45 (frantic), ~90 (snappy), ~200+ (calm).",
-    "tick_start_ms": 90,
+    "tick_start_ms": 150,
 
     "_comment_tick_end_ms": "Slowest interval reached at the very end of the wind-down (ms). Higher = more dramatic final ticks.",
     "tick_end_ms": 750,

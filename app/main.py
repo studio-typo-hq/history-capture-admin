@@ -112,6 +112,14 @@ targets_dir = Path(__file__).parent.parent / "data" / "targets"
 if targets_dir.exists():
     app.mount("/targets", StaticFiles(directory=str(targets_dir)), name="target_images")
 
+# Serve pre-rendered roulette frames (one PNG per highlighted row)
+if hasattr(sys, '_MEIPASS'):
+    roulette_frames_dir = Path(sys._MEIPASS) / "AMMATIT-RULETTI-PNG"
+else:
+    roulette_frames_dir = Path(__file__).parent.parent / "AMMATIT-RULETTI-PNG"
+if roulette_frames_dir.exists():
+    app.mount("/roulette-frames", StaticFiles(directory=str(roulette_frames_dir)), name="roulette_frames")
+
 
 @app.get("/")
 async def root():
