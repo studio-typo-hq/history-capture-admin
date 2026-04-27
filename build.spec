@@ -43,6 +43,7 @@ datas = [
     ('RULETTI_POP_VALITTU.wav', '.'),
     ('RULETTI_END TONE.wav', '.'),
     ('Error.jpg', '.'),
+    ('AMMATIT-RULETTI-PNG', 'AMMATIT-RULETTI-PNG'),
 ]
 
 # Add InsightFace buffalo_l models if they exist
