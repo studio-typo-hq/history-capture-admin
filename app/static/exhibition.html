@@ -242,7 +242,25 @@
   let carouselIndex = 0;
   let carouselTimer = null;
 
-  const SLIDE_INTERVAL = 3000; // ms
+  // Display config (fetched from /exhibition/config; defaults match backend DEFAULT_CONFIG)
+  let CONFIG = {
+    slide_interval_ms: 3000,
+    result_display_ms: 5000,
+    error_display_ms: 4000,
+    roulette: {
+      min_spin_ms: 2000,
+      windown_ms: 2500,
+      hold_ms: 2800,
+      tick_start_ms: 45,
+      tick_end_ms: 750,
+      smoothing: 3.2,
+    },
+  };
+
+  fetch('/exhibition/config')
+    .then(r => r.ok ? r.json() : null)
+    .then(cfg => { if (cfg) { CONFIG = { ...CONFIG, ...cfg, roulette: { ...CONFIG.roulette, ...(cfg.roulette || {}) } }; console.log('Loaded config', CONFIG); } })
+    .catch(e => console.warn('config fetch failed', e));
 
   // ── Show / hide screens ─────────────────────
   function showScreen(name) {
@@ -293,7 +311,7 @@
   function startCarousel() {
     stopCarousel();
     if (carouselData.length <= 1) return;
-    carouselTimer = setInterval(nextSlide, SLIDE_INTERVAL);
+    carouselTimer = setInterval(nextSlide, CONFIG.slide_interval_ms);
   }
 
   function stopCarousel() {
@@ -322,12 +340,7 @@
     video.currentTime = 0;
   }
 
-  // ── Roulette (stepping highlight) ───────────
-  const ROULETTE_LOOPS = 3;              // full cycles through the list before landing
-  const ROULETTE_START_MS = 45;          // tick interval at start (very fast)
-  const ROULETTE_END_MS = 750;           // tick interval at end (slow linger)
-  const ROULETTE_CURVE_EXP = 3.2;        // higher = stays fast longer, sharper slow-down near end
-  const ROULETTE_HOLD_MS = 2800;         // freeze on winner before result (fits 2.6s end tone)
+  // ── Roulette (event-driven: spin until result arrives, then windown + ease to winner) ───────────
 
   // Audio
   const popAudio = new Audio('/videos/RULETTI_POP_VALITTU.wav');     // 0.28s
@@ -373,13 +386,15 @@
   ];
 
   let rouletteNames = [];
-  let rouletteTargetIdx = 0;
-  let rouletteItemCount = 0;
+  let rouletteItems = [];
+  let rouletteCurrentIdx = -1;
+  let rouletteStartedAt = 0;
   let rouletteLanded = false;
+  let rouletteWinnerName = null;
   let pendingResult = null;            // queued result message if roulette still spinning
   let pendingIdle = null;              // queued idle message if result not yet shown
   let resultShownAt = 0;               // timestamp when result screen appeared
-  const RESULT_MIN_DISPLAY_MS = 5000;  // minimum time to show result before accepting idle
+  let lastResultIsError = false;       // chooses error_display_ms vs result_display_ms
 
   function labelForIndex(i, fallback) {
     const lbl = DISPLAY_LABELS[i];
@@ -388,52 +403,97 @@
   }
 
   let rouletteTimer = null;
+  let rouletteWindownStarted = false;
 
   function buildRoulette(names, targetName) {
     cancelRoulette();
     rouletteNames = names && names.length ? names : [targetName || '—'];
+    rouletteWinnerName = targetName || null;   // may be overridden when result arrives
     rouletteLanded = false;
+    rouletteWindownStarted = false;
+    rouletteCurrentIdx = -1;
+    rouletteStartedAt = Date.now();
 
-    const N = rouletteNames.length;
-    rouletteItemCount = N;
-
-    let targetIdx = rouletteNames.findIndex(n => n === targetName);
-    console.log('Roulette: names=', rouletteNames, 'targetName=', targetName, 'targetIdx=', targetIdx);
-    if (targetIdx < 0) targetIdx = 0;
-    rouletteTargetIdx = targetIdx;
-
-    // Render static list of all items
     rouletteViewport.innerHTML = '';
-    const items = [];
+    rouletteItems = [];
     rouletteNames.forEach((n, i) => {
       const div = document.createElement('div');
       div.className = 'roulette-item';
       div.innerHTML = labelForIndex(i, n);
       rouletteViewport.appendChild(div);
-      items.push(div);
+      rouletteItems.push(div);
     });
 
-    // Plan tick schedule: total steps = LOOPS*N + targetIdx + 1 (end on winner)
-    const totalSteps = ROULETTE_LOOPS * N + targetIdx + 1;
+    spinTick();
+  }
+
+  // Constant fast tick while waiting for the result event.
+  function spinTick() {
+    if (rouletteWindownStarted) return;
+    advanceHighlight();
+    playPop();
+    rouletteTimer = setTimeout(spinTick, CONFIG.roulette.tick_start_ms);
+  }
+
+  function advanceHighlight() {
+    const N = rouletteNames.length;
+    if (rouletteCurrentIdx >= 0 && rouletteItems[rouletteCurrentIdx]) {
+      rouletteItems[rouletteCurrentIdx].classList.remove('active');
+    }
+    rouletteCurrentIdx = (rouletteCurrentIdx + 1) % N;
+    if (rouletteItems[rouletteCurrentIdx]) {
+      rouletteItems[rouletteCurrentIdx].classList.add('active');
+    }
+  }
+
+  // Result arrived: hold to min_spin_ms, then ease out over windown_ms ending on winner.
+  function startRouletteWindown(winnerName) {
+    if (rouletteWindownStarted || rouletteLanded) return;
+    if (winnerName) rouletteWinnerName = winnerName;
+
+    const elapsed = Date.now() - rouletteStartedAt;
+    const remainingMin = Math.max(0, CONFIG.roulette.min_spin_ms - elapsed);
+    setTimeout(runWindown, remainingMin);
+  }
+
+  function runWindown() {
+    if (rouletteLanded) return;
+    rouletteWindownStarted = true;
+    if (rouletteTimer) { clearTimeout(rouletteTimer); rouletteTimer = null; }
+
+    const N = rouletteNames.length;
+    let winnerIdx = rouletteNames.findIndex(n => n === rouletteWinnerName);
+    if (winnerIdx < 0) winnerIdx = 0;
+
+    // Always traverse at least one full loop, then land on winner.
+    const stepsToWinner = N + ((winnerIdx - rouletteCurrentIdx + N) % N);
+
+    // Plan intervals with smoothing curve, scaled so total ≈ windown_ms.
+    const exp = CONFIG.roulette.smoothing;
+    const ts = CONFIG.roulette.tick_start_ms;
+    const te = CONFIG.roulette.tick_end_ms;
+    const raw = [];
+    for (let i = 1; i <= stepsToWinner; i++) {
+      const t = i / stepsToWinner;
+      raw.push(ts + (te - ts) * Math.pow(t, exp));
+    }
+    const sum = raw.reduce((a, b) => a + b, 0);
+    const scale = CONFIG.roulette.windown_ms / sum;
+    const intervals = raw.map(v => v * scale);
+
     let step = 0;
-    let currentIdx = -1;
-
     const tick = () => {
-      // Clear previous active
-      if (currentIdx >= 0) items[currentIdx].classList.remove('active');
-      currentIdx = step % N;
-      items[currentIdx].classList.add('active');
+      advanceHighlight();
       step++;
-
-      if (step >= totalSteps) {
-        // Landed
-        rouletteTimer = null;
-        items[currentIdx].classList.remove('active');
-        items[currentIdx].classList.add('winner');
+      if (step >= stepsToWinner) {
+        if (rouletteItems[rouletteCurrentIdx]) {
+          rouletteItems[rouletteCurrentIdx].classList.remove('active');
+          rouletteItems[rouletteCurrentIdx].classList.add('winner');
+        }
         rouletteLanded = true;
+        rouletteTimer = null;
         playEnd();
-        console.log('Roulette: landed on idx=', currentIdx);
-
+        console.log('Roulette landed on idx=', rouletteCurrentIdx);
         setTimeout(() => {
           if (pendingResult) {
             const r = pendingResult;
@@ -444,31 +504,22 @@
             pendingIdle = null;
             handleState(idleMsg);
           }
-        }, ROULETTE_HOLD_MS);
+        }, CONFIG.roulette.hold_ms);
         return;
       }
-
       playPop();
-      // Stays fast most of the spin, then sharply slows near the end
-      const t = step / totalSteps;                                     // 0 → 1
-      const eased = Math.pow(t, ROULETTE_CURVE_EXP);                   // low for most of t, rises late
-      let interval = ROULETTE_START_MS + (ROULETTE_END_MS - ROULETTE_START_MS) * eased;
-
-      // Extra dramatic linger on the final 2 ticks
-      const stepsRemaining = totalSteps - step;
-      if (stepsRemaining === 2) interval = Math.max(interval, 900);
-      else if (stepsRemaining === 1) interval = Math.max(interval, 1200);
-
-      rouletteTimer = setTimeout(tick, interval);
+      rouletteTimer = setTimeout(tick, intervals[step]);
     };
-
-    tick();
+    rouletteTimer = setTimeout(tick, intervals[0]);
   }
 
   function cancelRoulette() {
     if (rouletteTimer) { clearTimeout(rouletteTimer); rouletteTimer = null; }
     rouletteViewport.innerHTML = '';
+    rouletteItems = [];
+    rouletteCurrentIdx = -1;
     rouletteLanded = false;
+    rouletteWindownStarted = false;
   }
 
   // ── WebSocket ───────────────────────────────
@@ -508,8 +559,9 @@
       }
       // If result just displayed, delay idle until min display window passes
       if (currentState === 'result' && resultShownAt) {
+        const minMs = lastResultIsError ? CONFIG.error_display_ms : CONFIG.result_display_ms;
         const elapsed = Date.now() - resultShownAt;
-        if (elapsed < RESULT_MIN_DISPLAY_MS) {
+        if (elapsed < minMs) {
           pendingIdle = msg;
           setTimeout(() => {
             if (pendingIdle) {
@@ -517,7 +569,7 @@
               pendingIdle = null;
               handleState(m);
             }
-          }, RESULT_MIN_DISPLAY_MS - elapsed);
+          }, minMs - elapsed);
           return;
         }
       }
@@ -545,11 +597,15 @@
       requestAnimationFrame(() => buildRoulette(names, msg.target_name));
     }
     else if (state === 'result') {
-      if (rouletteLanded || currentState !== 'processing') {
+      lastResultIsError = !!msg.is_error;
+      // Error path: no roulette was started — show immediately.
+      if (lastResultIsError || currentState !== 'processing') {
         applyResult(msg);
-      } else {
-        pendingResult = msg;   // queued; applyResult fires after roulette lands + hold
+        return;
       }
+      // Success while roulette is spinning: queue, kick off windown using the picked winner.
+      pendingResult = msg;
+      startRouletteWindown(msg.target_name);
     }
   }
 
@@ -561,13 +617,14 @@
     resultShownAt = Date.now();
     setTimeout(() => cancelRoulette(), 700);
 
-    // If idle was queued, give result ~2.5s visibility then fall through
+    // If idle was queued, give result its configured visibility then fall through
     if (pendingIdle) {
+      const minMs = lastResultIsError ? CONFIG.error_display_ms : CONFIG.result_display_ms;
       setTimeout(() => {
         const idleMsg = pendingIdle;
         pendingIdle = null;
         if (idleMsg) handleState(idleMsg);
-      }, 4500);
+      }, minMs);
     }
   }
 

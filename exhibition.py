@@ -95,6 +95,9 @@ class ExhibitionController:
         self.carousel_index = 0
         self.carousel_last_switch = 0
 
+        # Track last 2 selected targets to avoid 3 consecutive same picks
+        self._recent_targets = []
+
         # Video captures (OpenCV VideoCapture)
         self.countdown_cap = None
         self.loading_cap = None
@@ -244,8 +247,14 @@ class ExhibitionController:
                 self._cleanup_and_idle(pic_path)
                 return
 
-            # Random target selection
-            match_target = random.choice(targets)
+            # Random target selection, excluding last 2 picks (if possible)
+            candidates = [t for t in targets if t.name not in self._recent_targets]
+            if not candidates:
+                candidates = targets
+            match_target = random.choice(candidates)
+            self._recent_targets.append(match_target.name)
+            if len(self._recent_targets) > 2:
+                self._recent_targets.pop(0)
             filename, path, is_exact = match_target.get_best_match(key)
             target_path = match_target.folder_path / filename
             logger.info(f"Randomly selected target: {match_target.name} (variation: {filename})")

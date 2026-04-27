@@ -7,6 +7,7 @@ States: idle → countdown → processing → result → idle
 
 import os
 import sys
+import json
 import time
 import random
 import socket
@@ -32,9 +33,56 @@ MEDIA_FOLDER = Path(os.environ.get("EXHIBITION_MEDIA", "C:/Media"))
 RESULTS_FOLDER = Path(os.environ.get("EXHIBITION_RESULTS", "./results"))              # all generations (team clears daily)
 LATEST_FOLDER = Path(os.environ.get("EXHIBITION_LATEST", "./latest-results"))       # one per target (carousel source)
 UDP_PORT = int(os.environ.get("EXHIBITION_UDP_PORT", "123"))
-RESULT_DISPLAY_SECS = float(os.environ.get("EXHIBITION_RESULT_TIME", "5"))
-SLIDE_INTERVAL_SECS = float(os.environ.get("EXHIBITION_SLIDE_TIME", "3"))
 POLL_TIMEOUT_SECS = float(os.environ.get("EXHIBITION_POLL_TIMEOUT", "15"))
+
+# ── Tunable display config (exhibition_config.json) ─────────────────
+DEFAULT_CONFIG = {
+    "slide_interval_ms": 3000,
+    "result_display_ms": 5000,
+    "error_display_ms": 4000,
+    "roulette": {
+        "min_spin_ms": 2000,
+        "windown_ms": 2500,
+        "hold_ms": 2800,
+        "tick_start_ms": 45,
+        "tick_end_ms": 750,
+        "smoothing": 3.2,
+    },
+}
+
+_CONFIG_BASE = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parent.parent.parent
+CONFIG_PATH = Path(os.environ.get("EXHIBITION_CONFIG", str(_CONFIG_BASE / "exhibition_config.json")))
+
+
+def _load_display_config() -> dict:
+    cfg = {**DEFAULT_CONFIG, "roulette": {**DEFAULT_CONFIG["roulette"]}}
+    try:
+        if CONFIG_PATH.exists():
+            with open(CONFIG_PATH, "r") as f:
+                user_cfg = json.load(f)
+            for k, v in user_cfg.items():
+                if k.startswith("_"):
+                    continue  # comment keys
+                if k == "roulette" and isinstance(v, dict):
+                    cfg["roulette"].update({rk: rv for rk, rv in v.items() if not rk.startswith("_")})
+                else:
+                    cfg[k] = v
+            logger.info(f"Exhibition: loaded display config from {CONFIG_PATH}")
+        else:
+            logger.info(f"Exhibition: config not found at {CONFIG_PATH}, using defaults")
+    except Exception as e:
+        logger.warning(f"Exhibition: failed to load {CONFIG_PATH} ({e}), using defaults")
+    return cfg
+
+
+DISPLAY_CONFIG = _load_display_config()
+RESULT_DISPLAY_SECS = DISPLAY_CONFIG["result_display_ms"] / 1000.0
+ERROR_DISPLAY_SECS = DISPLAY_CONFIG["error_display_ms"] / 1000.0
+ROULETTE_TOTAL_SECS = (
+    DISPLAY_CONFIG["roulette"]["min_spin_ms"]
+    + DISPLAY_CONFIG["roulette"]["windown_ms"]
+    + DISPLAY_CONFIG["roulette"]["hold_ms"]
+) / 1000.0
 
 MEDIA_FOLDER.mkdir(parents=True, exist_ok=True)
 
@@ -214,6 +262,7 @@ class ExhibitionState:
 
             match_target = random.choice(eligible)
 
+            processing_started = time.time()
             with self.lock:
                 self.state = State.PROCESSING
             self._schedule_broadcast({
@@ -273,10 +322,12 @@ class ExhibitionState:
                 "state": "result",
                 "image": b64,
                 "target_name": target_name,
+                "is_error": False,
             })
 
-            # Hold result
-            time.sleep(RESULT_DISPLAY_SECS)
+            # Wait for any unfinished roulette spin + frontend result display.
+            roulette_remaining = max(0.0, processing_started + ROULETTE_TOTAL_SECS - time.time())
+            time.sleep(roulette_remaining + RESULT_DISPLAY_SECS)
 
             self._cleanup_and_idle(pic_path, delete_image=True)
             return
@@ -287,7 +338,7 @@ class ExhibitionState:
         self._cleanup_and_idle(pic_path)
 
     def _show_error_and_idle(self, pic_path: Path):
-        """Show the static Error.jpg for RESULT_DISPLAY_SECS, then go idle."""
+        """Show the static Error.jpg for ERROR_DISPLAY_SECS, then go idle."""
         try:
             if ERROR_IMAGE_PATH.exists():
                 with open(ERROR_IMAGE_PATH, "rb") as f:
@@ -302,8 +353,9 @@ class ExhibitionState:
                     "state": "result",
                     "image": b64,
                     "target_name": "error",
+                    "is_error": True,
                 })
-                time.sleep(RESULT_DISPLAY_SECS)
+                time.sleep(ERROR_DISPLAY_SECS)
             else:
                 logger.warning(f"Exhibition: Error.jpg not found at {ERROR_IMAGE_PATH}")
         except Exception as e:
@@ -390,6 +442,12 @@ def get_exhibition_state() -> ExhibitionState:
 
 
 # ── Routes ──────────────────────────────────────────────────────────
+
+@router.get("/config")
+async def exhibition_config():
+    """Display timings consumed by the frontend (loaded at server start)."""
+    return DISPLAY_CONFIG
+
 
 @router.websocket("/ws")
 async def exhibition_ws(ws: WebSocket):

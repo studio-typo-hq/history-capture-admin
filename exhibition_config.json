@@ -1,0 +1,31 @@
+{
+  "_comment_slide_interval_ms": "How long each carousel slide is shown on the idle screen (ms).",
+  "slide_interval_ms": 3000,
+
+  "_comment_result_display_ms": "How long the successful swap result image stays on screen before returning to idle (ms).",
+  "result_display_ms": 5000,
+
+  "_comment_error_display_ms": "How long the Error.jpg screen is shown when no face is detected (ms). Independent of result_display_ms.",
+  "error_display_ms": 4000,
+
+  "_comment_roulette": "Spinner that runs during processing. Spins at tick_start_ms forever; when the backend reports the swap is done, it waits at least min_spin_ms total, then eases out over windown_ms to land exactly on the winner, then freezes for hold_ms before the result appears.",
+  "roulette": {
+    "_comment_min_spin_ms": "Floor on total spin time. If generation finishes faster than this, roulette keeps spinning until the floor is reached, THEN starts winding down.",
+    "min_spin_ms": 2000,
+
+    "_comment_windown_ms": "Duration of the eased slowdown phase, from when wind-down starts to landing on the winner.",
+    "windown_ms": 2500,
+
+    "_comment_hold_ms": "Freeze time on the winner after landing, before the result image is revealed.",
+    "hold_ms": 2800,
+
+    "_comment_tick_start_ms": "Interval between highlight steps during the constant-speed spin (ms). Lower = faster spin. Try ~45 (frantic), ~90 (snappy), ~200+ (calm).",
+    "tick_start_ms": 90,
+
+    "_comment_tick_end_ms": "Slowest interval reached at the very end of the wind-down (ms). Higher = more dramatic final ticks.",
+    "tick_end_ms": 750,
+
+    "_comment_smoothing": "Easing curve exponent for the wind-down. 1.0 = linear slowdown. Higher (2-4) = stays fast longer, then slams the brakes. Lower (<1) = slows down early.",
+    "smoothing": 3.2
+  }
+}
