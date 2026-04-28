@@ -38,6 +38,7 @@ datas = [
     ('models/inswapper_128.onnx', 'models'),
     ('data/targets', 'data/targets'),
     ('data/attribute_config.json', 'data'),
+    ('exhibition_config.json', '.'),
     ('Loop.mp4', '.'),
     ('Countdown.mp4', '.'),
     ('RULETTI_POP_VALITTU.wav', '.'),
